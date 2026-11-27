@@ -1,0 +1,20 @@
+# Render: New > Blueprint > scegli questo repository. Crea un solo servizio web (API + pagina).
+services:
+  - type: web
+    name: gotta-catch-em-bugs
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python run.py
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: BUG_MODE
+        value: "true"        # i bug seminati sono accesi: e' il bello del gioco. "false" per spegnerli.
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false          # Render la chiede quando crei il Blueprint
+      - key: DATABASE_URL
+        sync: false          # connection string PostgreSQL di Supabase o Neon: senza, i dati si perdono a ogni riavvio

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gotta Catch 'Em Bugs</title>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar" data-testid="topbar">
+    <a href="#/bugdex" class="brand" data-testid="brand">
+      <img src="img/favicon.svg" alt="" width="28" height="28">
+      <span>Gotta Catch 'Em <b>Bugs</b></span>
+    </a>
+    <nav class="nav" data-testid="main-nav" hidden>
+      <a href="#/bugdex" data-testid="nav-bugdex">Bugdex</a>
+      <a href="#/hunt" data-testid="nav-hunt">Caccia</a>
+      <a href="#/team" data-testid="nav-team">Team</a>
+      <a href="#/challenges" data-testid="nav-challenges">Sfide <span class="badge" data-testid="challenges-badge" hidden></span></a>
+      <a href="#/leaderboard" data-testid="nav-leaderboard">Classifica</a>
+      <a href="#/legendary" data-testid="nav-legendary">Leggendario</a>
+    </nav>
+    <div class="session">
+      <span class="bug-mode" data-testid="bug-mode-banner" hidden>BUG MODE</span>
+      <span class="who" data-testid="current-user"></span>
+      <button class="ghost" data-testid="logout-button" hidden>Esci</button>
+    </div>
+  </header>
+
+  <main id="view" data-testid="view" aria-live="polite"></main>
+  <div id="toast" class="toast" data-testid="toast" role="status" hidden></div>
+
+  <footer class="footer">Un gioco fatto per essere testato · <a href="/api/docs" target="_blank" rel="noopener">API docs</a></footer>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

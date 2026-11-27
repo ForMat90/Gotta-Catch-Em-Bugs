@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.db
+
+# Solo per chi organizza la caccia al bug: non va pushato
+SOLUZIONI-BUG.md
