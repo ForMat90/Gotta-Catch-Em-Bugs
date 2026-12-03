@@ -10,11 +10,21 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
-      - key: BUG_MODE
-        value: "true"        # i bug seminati sono accesi: e' il bello del gioco. "false" per spegnerli.
+      - key: MONGODB_URI
+        sync: false          # stringa di connessione di MongoDB Atlas (mongodb+srv://...)
+      - key: MONGODB_DB
+        value: gotta_bugs
+      - key: ADMIN_EMAIL
+        sync: false          # l'email con cui entra l'organizzatore (pannello Admin)
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ALLOWED_EMAIL_DOMAIN
+        sync: false          # es. azienda.it: accetta solo le email aziendali (vuoto = qualsiasi email)
       - key: JWT_SECRET
         generateValue: true
-      - key: ADMIN_PASSWORD
-        sync: false          # Render la chiede quando crei il Blueprint
-      - key: DATABASE_URL
-        sync: false          # connection string PostgreSQL di Supabase o Neon: senza, i dati si perdono a ogni riavvio
+      - key: EVENT_TIMEZONE
+        value: Europe/Rome
+      - key: EVENT_START_HOUR
+        value: "15"
+      - key: EVENT_END_HOUR
+        value: "16"

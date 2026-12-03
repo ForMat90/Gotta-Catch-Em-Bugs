@@ -1,122 +1,80 @@
 # Gotta Catch 'Em Bugs 🐛
 
-**Un gioco "cattura e combatti" dove le creature sono bug. È l'applicazione da testare: ogni team ci costruisce sopra il proprio progetto di test.**
+**Un gioco "cattura e combatti" dove le creature sono bug. È il sito da testare per la gara tra le squadre Robot Framework, Playwright e k6/JMeter.**
 
-🌐 **Online:** https://gotta-catch-em-bugs.onrender.com · 📖 **API (Swagger):** https://gotta-catch-em-bugs.onrender.com/api/docs
+🌐 **Online:** https://gotta-catch-em-bugs.onrender.com · 📖 **Swagger:** https://gotta-catch-em-bugs.onrender.com/api/docs · 📜 **Regolamento:** [docs/REGOLAMENTO.md](docs/REGOLAMENTO.md)
 
-Null Pointer, Race Condition, Flaky Test, Memory Leak, Off-by-One, Heisenbug: li incontri nell'erba alta, li catturi con una **Rete** o con un **Debugger**, li metti in squadra e li fai combattere a colpi di *Segfault*, *Timeout Infinito* e *Funziona sulla mia macchina*.
+Ci si registra con la mail aziendale, si sceglie la squadra e un Bugmon iniziale, si va a caccia, si combatte, si sfidano gli altri allenatori e, ogni giorno dalle 15 alle 16, si prova a catturare il leggendario Heisenbug.
 
-Sotto il gioco c'è un'applicazione vera da testare:
-- **una pagina web** (login, Bugdex, caccia, team, battaglie animate, sfide tra allenatori, classifica), con un `data-testid` su ogni elemento;
-- **un'API REST** con login JWT, documentata su `/api/docs`;
-- **specifiche per area** in [docs/SPECIFICHE.md](docs/SPECIFICHE.md): requisiti con codice, API e locator di ogni pagina. Tutto ciò che non le rispetta è un bug;
-- **formule e tabelle** (danni, catture, tipi, Bugdex) in [docs/REGOLE_DEL_GIOCO.md](docs/REGOLE_DEL_GIOCO.md);
-- **casualità controllabile**: con lo stesso `seed` incontri e battaglie sono sempre uguali, quindi si possono verificare;
-- **9 bug nascosti apposta, 3 per team**: vedi [docs/CACCIA_AL_BUG.md](docs/CACCIA_AL_BUG.md).
+Nel sito sono nascosti **45 bug**: 30 funzionali e visivi e 15 che si vedono solo sotto carico. La gara si gioca in due fasi, con un tabellone in tempo reale: tutto è spiegato nel [regolamento](docs/REGOLAMENTO.md) e nelle pagine **Regole** e **Tabellone** del sito.
 
-## Chi testa cosa
+## Cosa c'è nel sito
 
-Il sito ha 6 menu più il login. Ogni team prende 2 menu, con 3 bug nascosti; il login lo testano tutti e non ha bug.
+| Menu | Cosa si fa |
+|---|---|
+| Bugdex | il catalogo dei 13 Bugmon, con ricerca e filtro per tipo |
+| Caccia | incontri selvatici (con `seed` per ripeterli) e catture con Rete o Debugger |
+| Team | i tuoi Bugmon (massimo 6): soprannome, battaglie, libera |
+| Sfide | sfide agli altri allenatori (contro la loro squadra attuale) e missioni |
+| Classifica | punti, vittorie, Bugmon catturati |
+| Leggendario | la Caccia all'Heisenbug, ogni giorno dalle 15 alle 16 |
+| Regole | le regole con i codici da citare nelle segnalazioni |
+| Segnala un bug | segnalazioni della Fase 1 e prove della Fase 2 |
+| Tabellone | la classifica della gara, in tempo reale |
+| API | link allo Swagger, file YAML, elenco delle chiamate |
+| Admin | solo per l'organizzatore: fasi, prove da approvare, punti del TL, evento |
 
-| Area | Team | Bug nascosti |
-|---|---|---|
-| Login e registrazione | tutti | 0 |
-| Bugdex + Caccia | Python + Robot Framework | 3 |
-| Team (con la Battaglia) + Sfide | Playwright + JavaScript | 3 |
-| Classifica + Leggendario | k6 + JMeter | 3 |
-
-Ogni team crea il proprio progetto (nel proprio spazio) e lo punta all'indirizzo online, oppure alla copia locale. Requisiti, API e locator di ogni area sono in [docs/SPECIFICHE.md](docs/SPECIFICHE.md).
+**Selettori:** ogni elemento interattivo ha un `data-testid`; gli elementi unici hanno anche un `id`, i campi hanno `name` e `<label for>`; carte e righe ripetute hanno attributi `data-id`, `data-status`, `data-type`.
 
 ## Avviarlo sul proprio PC
 
-Serve solo Python 3.11 o più recente.
+Serve Python 3.11 o più recente.
 
 ```powershell
-git clone https://github.com/AesysBlue/pythonPlaywrightGDB.git
-cd pythonPlaywrightGDB
+git clone https://github.com/ForMat90/Gotta-Catch-Em-Bugs.git
+cd Gotta-Catch-Em-Bugs
 pip install -r requirements.txt
 python run.py
 ```
 
-Apri http://localhost:8000. Le API sono su http://localhost:8000/api e la documentazione su http://localhost:8000/api/docs.
+Apri http://localhost:8000. Lo Swagger è su http://localhost:8000/api/docs.
 
-I dati stanno in un file `gotta_bugs.db`: cancellalo per ripartire da zero.
+- Senza `MONGODB_URI` il gioco usa un **database in memoria**: comodo per i test, ma i dati spariscono quando lo spegni.
+- Per tenere i dati usa un MongoDB: `set MONGODB_URI=mongodb://localhost:27017` (PowerShell: `$env:MONGODB_URI="..."`) prima di `python run.py`.
+- Admin locale: `admin@gottacatchembugs.local` / `admin-bugs-2026`. Dal pannello Admin puoi aprire la Fase 1 o 2 e aprire subito la Caccia all'Heisenbug, senza aspettare le 15.
 
-Per accendere i bug seminati anche in locale:
-
-```powershell
-set BUG_MODE=true
-python run.py
-```
-
-(PowerShell: `$env:BUG_MODE="true"`.) In alto nella pagina compare il badge rosso **BUG MODE**.
+**Test di carico:** si fanno qui, sulla copia locale. `POST /api/loadtest/trainers` crea in un colpo fino a 200 allenatori di prova con i loro token, `POST /api/loadtest/cleanup` li cancella, `GET /api/metrics` mostra le richieste in corso per endpoint.
 
 ## Metterlo online su Render
 
-1. Prepara il database (vedi sotto) e tieni a portata di mano la sua connection string.
-2. Su [Render](https://render.com) → **New** → **Blueprint** → collega GitHub e scegli questo repository.
-3. Render legge `render.yaml` e crea un servizio web, gratuito. Ti chiede `ADMIN_PASSWORD` (scegline una) e `DATABASE_URL` (la connection string).
-4. Dopo qualche minuto il gioco è online su `https://gotta-catch-em-bugs.onrender.com`. Se Render assegna un indirizzo diverso, aggiornalo in cima a questo README.
+1. **Database:** su [MongoDB Atlas](https://www.mongodb.com/atlas) crea un cluster **Free**. In *Database Access* crea un utente con password; in *Network Access* aggiungi `0.0.0.0/0` (Render non ha un IP fisso). Poi *Connect → Drivers* e copia la stringa `mongodb+srv://...`, sostituendo la password.
+2. **Render:** New → **Blueprint** → scegli questo repository. Render chiede:
+   - `MONGODB_URI`: la stringa di Atlas;
+   - `ADMIN_EMAIL` e `ADMIN_PASSWORD`: le credenziali dell'organizzatore;
+   - `ALLOWED_EMAIL_DOMAIN`: il dominio aziendale (es. `azienda.it`), oppure vuoto per accettare qualsiasi email.
+3. Dopo qualche minuto il sito è online. Se l'indirizzo è diverso da quello in cima a questo README, aggiornalo.
 
-Ad ogni push su `main` Render rifà il deploy da solo.
+A ogni push su `main` Render rifà il deploy.
 
-Da sapere sul piano gratuito:
-- dopo circa 15 minuti senza visite il servizio va in pausa e la prima richiesta ci mette fino a un minuto a risvegliarlo;
-- il disco del servizio è temporaneo: per questo i dati stanno in un database PostgreSQL esterno e gratuito.
-
-### Il database
-
-Senza `DATABASE_URL` il gioco usa un file SQLite locale: va benissimo sul PC, ma su Render si cancella a ogni riavvio. Online serve un PostgreSQL gratuito e permanente (il Postgres gratuito di Render scade dopo 30 giorni). Le tabelle vengono create da sole al primo avvio.
-
-**Supabase**
-1. [supabase.com](https://supabase.com) → **New project**, regione Europa, scegli una password per il database.
-2. **Connect** → scheda **Session pooler** → copia la stringa `postgresql://...` e sostituisci `[YOUR-PASSWORD]` con la password.
-   Usa il *Session pooler*: la connessione diretta è solo IPv6 e Render non la raggiunge.
-
-**Neon** (in alternativa)
-1. [neon.tech](https://neon.tech) → nuovo progetto, regione Europa.
-2. **Connect** → copia la connection string `postgresql://...`.
-
-Se la password contiene caratteri speciali (`@`, `#`, `/`, `:`…) nella stringa vanno scritti codificati (es. `@` → `%40`).
-
-Per svuotare i dati prima di una sessione di test: `POST /api/admin/reset` con il token dell'admin.
-
-Online i bug seminati sono **accesi** (`BUG_MODE=true` in `render.yaml`). Per spegnerli: Render → servizio → **Environment** → `BUG_MODE` = `false`.
-
-## Le API in breve
-
-Tutto sotto `/api`.
-
-| Metodo | Endpoint | Auth | Cosa fa |
-|---|---|---|---|
-| GET | `/health`, `/config` | | stato del servizio, bug mode |
-| POST | `/auth/register` | | nuovo allenatore con il suo starter |
-| POST | `/auth/login` | | restituisce il JWT |
-| GET | `/auth/me` | ✔ | l'allenatore del token |
-| GET | `/bugdex`, `/bugdex/{id o slug}` | | catalogo, filtri `?type=` e `?rarity=` |
-| GET | `/types`, `/types/chart`, `/types/effectiveness` | | la tabella dei tipi |
-| POST | `/encounters`, `/encounters/{id}/catch` | ✔ | incontro selvatico (con `seed`) e cattura (`net` o `debugger`) |
-| GET, PATCH, DELETE | `/team`, `/team/{id}` | ✔ | il team: soprannome, libera |
-| POST | `/battles`, `/battles/{id}/turn` | ✔ | battaglia a turni contro un selvatico |
-| POST | `/battles/predict` | ✔ | probabilità di vittoria con fino a 500 simulazioni |
-| GET, POST | `/legendary`, `/legendary/catch` | ✔ | Heisenbug: ne esiste uno solo |
-| POST, GET | `/challenges`, `/challenges/{id}/accept`, `/decline` | ✔ | sfide tra allenatori |
-| GET | `/leaderboard?limit=` | | classifica |
-| POST | `/admin/reset` | admin | cancella gli allenatori e libera il leggendario |
-
-Admin: utente `professor-oak`, password quella scelta su Render (in locale `admin-bugs-2026`).
+Da sapere:
+- il piano gratuito di Render va in pausa dopo 15 minuti senza visite: la prima apertura ci mette fino a un minuto;
+- Atlas gratuito regge circa 100 operazioni al secondo: per questo i test di carico vanno fatti sulla copia locale.
 
 ## Com'è fatto
 
 ```
-├─ run.py                       avvia tutto: python run.py
+├─ run.py                     avvia tutto: python run.py
 ├─ requirements.txt
-├─ render.yaml                  configurazione per Render
+├─ render.yaml                configurazione per Render
 ├─ app/
-│  ├─ api/src/gotta_bugs/       backend FastAPI (game/ = regole, routers/ = endpoint, bugs.py = i bug seminati)
-│  └─ web/                      pagina HTML/CSS/JavaScript
+│  ├─ api/src/gotta_bugs/     backend FastAPI + MongoDB
+│  │  ├─ game/                Bugdex, mosse, regole di gioco
+│  │  ├─ routers/             un file per area (auth, encounters, battles, challenges, contest, admin...)
+│  │  └─ rules.py             le regole della pagina Regole
+│  └─ web/                    pagina HTML/CSS/JavaScript
 └─ docs/
-   ├─ SPECIFICHE.md             requisiti, API e locator per area
-   ├─ REGOLE_DEL_GIOCO.md       formule e tabelle
-   └─ CACCIA_AL_BUG.md          la gara a chi trova più bug
+   ├─ REGOLAMENTO.md          il regolamento della gara
+   └─ api/                    la specifica OpenAPI in YAML (Postman, Insomnia, Bruno)
 ```
+
+**Good Game e… Gotta Catch 'Em Bugs! 🐛**

@@ -1,18 +1,19 @@
 import { api } from "../api.js";
-import { h, page } from "../ui.js";
+import { h, page, select, SQUAD_LABEL } from "../ui.js";
 
 export async function leaderboardView() {
-  const limit = h("select", { testid: "leaderboard-limit" }, [10, 20, 50].map((n) => h("option", { value: n }, `Top ${n}`)));
-  const body = h("tbody", { testid: "leaderboard-rows" });
+  const limit = select("leaderboard-limit", [[10, "Top 10"], [20, "Top 20"], [50, "Top 50"]], { "aria-label": "Quanti allenatori" });
+  const body = h("tbody", { id: "leaderboard-rows", testid: "leaderboard-rows" });
   const draw = async () => {
     const rows = await api("/leaderboard", { query: { limit: limit.value } });
-    body.replaceChildren(...rows.map((r) => h("tr", { testid: `leaderboard-row-${r.rank}` },
-      h("td", { testid: "rank" }, r.rank), h("td", { testid: "username" }, r.username),
+    rows.sort((a, b) => String(b.points).localeCompare(String(a.points)));
+    body.replaceChildren(...rows.map((r, i) => h("tr", { id: `leaderboard-row-${i + 1}`, testid: `leaderboard-row-${i + 1}`, "data-id": r.id },
+      h("td", { testid: "rank" }, i + 1), h("td", { testid: "name" }, r.name), h("td", { testid: "squad" }, SQUAD_LABEL[r.squad] || "—"),
       h("td", { testid: "points" }, r.points), h("td", { testid: "wins" }, r.wins), h("td", { testid: "caught" }, r.caught))));
   };
   limit.addEventListener("change", draw);
   await draw();
-  return page("Classifica", h("div", { class: "toolbar" }, limit),
-    h("table", { class: "card table", testid: "leaderboard-table" },
-      h("thead", {}, h("tr", {}, ["#", "Allenatore", "Punti", "Vittorie", "Bugmon"].map((t) => h("th", {}, t)))), body));
+  return page("leaderboard", "Classifica", h("div", { class: "toolbar" }, limit),
+    h("table", { class: "card table", id: "leaderboard-table", testid: "leaderboard-table" },
+      h("thead", {}, h("tr", {}, ["#", "Allenatore", "Squadra", "Punti", "Vitorie", "Bugmon"].map((t) => h("th", { scope: "col" }, t)))), body));
 }

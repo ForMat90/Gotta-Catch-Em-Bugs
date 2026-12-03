@@ -1,13 +1,24 @@
 import { API_BASE } from "./config.js";
 
-const TOKEN_KEY = "gceb.token";
-const USER_KEY = "gceb.user";
+const KEY = "gceb.session";
+
+function read() {
+  try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; }
+}
 
 export const session = {
-  get token() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
-  get user() { try { return localStorage.getItem(USER_KEY); } catch { return null; } },
-  save(token, user) { try { localStorage.setItem(TOKEN_KEY, token); localStorage.setItem(USER_KEY, user); } catch { /* private mode */ } },
-  clear() { try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY); } catch { /* ignore */ } },
+  get data() { return read(); },
+  get token() { return read()?.token || null; },
+  get email() { return read()?.email || ""; },
+  get name() { return read()?.name || ""; },
+  get role() { return read()?.role || ""; },
+  get squad() { return read()?.squad || ""; },
+  save(token, trainer) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ token, email: trainer.email, name: trainer.name, role: trainer.role, squad: trainer.squad, id: trainer.id }));
+    } catch { /* private mode */ }
+  },
+  clear() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } },
 };
 
 export class ApiError extends Error {
@@ -20,7 +31,7 @@ export class ApiError extends Error {
 
 export async function api(path, { method = "GET", body, query } = {}) {
   const url = new URL(API_BASE + path, window.location.origin);
-  Object.entries(query || {}).forEach(([k, v]) => v !== undefined && v !== "" && url.searchParams.set(k, v));
+  Object.entries(query || {}).forEach(([k, v]) => v !== undefined && v !== null && v !== "" && url.searchParams.set(k, v));
   const headers = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (session.token) headers.Authorization = `Bearer ${session.token}`;
@@ -29,7 +40,7 @@ export async function api(path, { method = "GET", body, query } = {}) {
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401 && session.token) {
+    if (res.status === 401 && session.token && path !== "/auth/login") {
       session.clear();
       window.location.hash = "#/login";
     }

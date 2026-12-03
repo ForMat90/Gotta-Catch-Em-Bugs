@@ -1,133 +1,148 @@
 from __future__ import annotations
 
 from dataclasses import asdict
-from typing import Literal
 
 from fastapi import APIRouter, Depends, status
-from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from pydantic import BaseModel
 
-from ..db import get_db
+from .. import metrics
+from ..db import get_db, oid, sid
 from ..errors import GameError
 from ..game import data, engine
-from ..models import Challenge, OwnedBugmon, Trainer
-from ..schemas import AcceptIn, ChallengeIn, ChallengeOut, HitOut, bugmon_level, bugmon_out
 from ..security import current_trainer
-from .deps import new_seed, own_bugmon, type_chart
+from ..services import add_points, level_of, now, own_bugmon, species_ref, strongest
 
-router = APIRouter(prefix="/challenges", tags=["challenges"])
+router = APIRouter(tags=["challenges"])
 
-
-def challenge_out(db: Session, c: Challenge) -> ChallengeOut:
-    challenger, opponent = db.get(Trainer, c.challenger_id), db.get(Trainer, c.opponent_id)
-    winner = db.get(Trainer, c.winner_id) if c.winner_id else None
-    opp_bugmon = db.get(OwnedBugmon, c.opponent_bugmon_id) if c.opponent_bugmon_id else None
-    turns = max((h.get("turn", 0) for h in c.log), default=0)
-    return ChallengeOut(
-        id=c.id, challenger=challenger.username, opponent=opponent.username,
-        challenger_bugmon=bugmon_out(db.get(OwnedBugmon, c.challenger_bugmon_id)),
-        opponent_bugmon=bugmon_out(opp_bugmon) if opp_bugmon else None,
-        status=c.status, winner=winner.username if winner else None, turns=turns,
-        log=[HitOut(**{k: v for k, v in h.items() if k != "turn"}) for h in c.log], created_at=c.created_at,
-    )
+MISSIONS = {
+    "frank": {
+        "id": "frank",
+        "name": "Frank_il_Balordo",
+        "description": "Frank gira per il codice con un Deadlock addestrato. Battilo e prendi 30 punti.",
+        "species_id": 6,
+        "level": 8,
+        "reward_points": 30,
+    },
+}
 
 
-def _get(db: Session, challenge_id: int) -> Challenge:
-    c = db.get(Challenge, challenge_id)
-    if c is None:
-        raise GameError(404, "CHALLENGE_NOT_FOUND", "Sfida non trovata.")
-    return c
+class ChallengeIn(BaseModel):
+    opponent_id: str
+    bugmon_id: str
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, response_model=ChallengeOut,
-             summary="Sfida un altro allenatore")
-def create_challenge(body: ChallengeIn, trainer: Trainer = Depends(current_trainer),
-                     db: Session = Depends(get_db)) -> ChallengeOut:
-    opponent = db.scalar(select(Trainer).where(Trainer.username == body.opponent))
-    if opponent is None:
-        raise GameError(404, "TRAINER_NOT_FOUND", f"Nessun allenatore '{body.opponent}'.")
-    if opponent.id == trainer.id:
-        raise GameError(422, "SELF_CHALLENGE", "Non puoi sfidare te stesso (anche se il codice lo fa spesso).")
-    bugmon = own_bugmon(db, trainer, body.bugmon_id)
-    c = Challenge(challenger_id=trainer.id, opponent_id=opponent.id, challenger_bugmon_id=bugmon.id,
-                  seed=new_seed(None), log=[])
-    db.add(c)
-    db.commit()
-    return challenge_out(db, c)
+class MissionFightIn(BaseModel):
+    bugmon_id: str
 
 
-@router.get("", response_model=list[ChallengeOut], summary="Le sfide che ti riguardano")
-def list_challenges(
-    role: Literal["incoming", "outgoing", "all"] = "all",
-    status_filter: Literal["PENDING", "DONE", "DECLINED"] | None = None,
-    trainer: Trainer = Depends(current_trainer), db: Session = Depends(get_db),
-) -> list[ChallengeOut]:
-    query = select(Challenge)
-    if role == "incoming":
-        query = query.where(Challenge.opponent_id == trainer.id)
-    elif role == "outgoing":
-        query = query.where(Challenge.challenger_id == trainer.id)
-    else:
-        query = query.where(or_(Challenge.opponent_id == trainer.id, Challenge.challenger_id == trainer.id))
-    if status_filter:
-        query = query.where(Challenge.status == status_filter)
-    return [challenge_out(db, c) for c in db.scalars(query.order_by(Challenge.id.desc()))]
+def _side(b: dict, owner_name: str) -> dict:
+    s = data.BUGDEX[b["species_id"]]
+    return {"name": b.get("nickname") or s.name, "species": species_ref(s), "level": level_of(b), "trainer": owner_name}
 
 
-@router.get("/{challenge_id}", response_model=ChallengeOut, summary="Una sfida")
-def get_challenge(challenge_id: int, trainer: Trainer = Depends(current_trainer),
-                  db: Session = Depends(get_db)) -> ChallengeOut:
-    c = _get(db, challenge_id)
-    if trainer.id not in (c.challenger_id, c.opponent_id):
-        raise GameError(404, "CHALLENGE_NOT_FOUND", "Sfida non trovata.")
-    return challenge_out(db, c)
+def _fight(mine: dict, theirs_species: data.Species, theirs_level: int, seed: str) -> tuple[bool, int, list]:
+    a = engine.Combatant.build(data.BUGDEX[mine["species_id"]], level_of(mine), name="A")
+    b = engine.Combatant.build(theirs_species, theirs_level, name="B")
+    result = engine.simulate(a, b, seed)
+    log = [asdict(h) for h in result.log]
+    return result.winner == "A", result.turns, log
 
 
-@router.post("/{challenge_id}/accept", response_model=ChallengeOut,
-             summary="Accetta la sfida: la battaglia viene simulata subito")
-def accept(challenge_id: int, body: AcceptIn, trainer: Trainer = Depends(current_trainer),
-           db: Session = Depends(get_db)) -> ChallengeOut:
-    c = _get(db, challenge_id)
-    if c.opponent_id != trainer.id:
-        raise GameError(403, "NOT_YOUR_CHALLENGE", "Solo l'allenatore sfidato può accettare.")
-    if c.status != "PENDING":
-        raise GameError(409, "CHALLENGE_CLOSED", f"La sfida è già {c.status}.")
-    mine = own_bugmon(db, trainer, body.bugmon_id)
-    theirs = db.get(OwnedBugmon, c.challenger_bugmon_id)
+def challenge_out(c: dict) -> dict:
+    return {
+        "id": sid(c["_id"]), "challenger": c["challenger"], "opponent": c["opponent"],
+        "winner_id": sid(c["winner_id"]), "winner_name": c["winner_name"], "loser_name": c["loser_name"],
+        "turns": c["turns"], "log": c["log"], "created_at": c["created_at"],
+    }
+
+
+@router.get("/opponents", summary="Gli altri allenatori con la loro squadra attuale")
+def opponents(trainer: dict = Depends(current_trainer)) -> list[dict]:
+    db = get_db()
+    result = []
+    for t in db.trainers.find({"role": "trainer", "squad": {"$ne": "loadtest"}}, sort=[("name", 1)]):
+        if t["_id"] == trainer["_id"]:
+            continue
+        team = db.bugmons.find({"owner_id": t["_id"]}, sort=[("caught_at", 1)])
+        result.append({
+            "id": sid(t["_id"]), "name": t["name"], "wins": t.get("wins", 0), "losses": t.get("losses", 0),
+            "team": [{"species": species_ref(data.BUGDEX[b["species_id"]]), "nickname": b.get("nickname"),
+                      "level": b["base_level"]} for b in team],
+        })
+    return result
+
+
+@router.post("/challenges", status_code=status.HTTP_201_CREATED,
+             summary="Sfida un allenatore: si combatte subito contro il Bugmon più forte della sua squadra attuale")
+def create_challenge(body: ChallengeIn, trainer: dict = Depends(current_trainer)) -> dict:
+    if metrics.active("POST /api/challenges") > 10:
+        raise GameError(503, "ARENA_FULL", "Arena piena, riprova più tardi.")
+    db = get_db()
+    opponent = db.trainers.find_one({"_id": oid(body.opponent_id, "TRAINER")})
+    if opponent is None or opponent.get("role") != "trainer":
+        raise GameError(404, "TRAINER_NOT_FOUND", "Allenatore non trovato.")
+    if opponent["_id"] == trainer["_id"]:
+        raise GameError(422, "SELF_CHALLENGE", "Non puoi sfidare te stesso.")
+    mine = own_bugmon(trainer, body.bugmon_id)
+    theirs = strongest(opponent["_id"])
     if theirs is None:
-        raise GameError(409, "CHALLENGE_CLOSED", "Il Bugmon dello sfidante non esiste più.")
+        raise GameError(409, "NO_BUGMON", "L'avversario non ha Bugmon.")
 
-    a_species, b_species = data.BUGDEX[theirs.species_id], data.BUGDEX[mine.species_id]
-    a = engine.Combatant.build(a_species, bugmon_level(theirs), name=f"challenger:{theirs.nickname or a_species.name}")
-    b = engine.Combatant.build(b_species, bugmon_level(mine), name=f"opponent:{mine.nickname or b_species.name}")
-    result = engine.simulate(a, b, c.seed, type_chart=type_chart())
-
-    log, turn = [], 0
-    for i, hit in enumerate(result.log):
-        turn = i // 2 + 1
-        log.append({**asdict(hit), "turn": turn})
-    challenger_won = result.winner == a.name
-    winner_trainer = db.get(Trainer, c.challenger_id) if challenger_won else trainer
-    loser_trainer = trainer if challenger_won else db.get(Trainer, c.challenger_id)
-    winner_bugmon = theirs if challenger_won else mine
-
-    winner_trainer.wins += 1
-    winner_trainer.points += data.POINTS_WIN
-    loser_trainer.losses += 1
-    winner_bugmon.xp += data.XP_PER_WIN
-    c.opponent_bugmon_id, c.status, c.winner_id, c.log = mine.id, "DONE", winner_trainer.id, log
-    db.commit()
-    return challenge_out(db, c)
+    seed = f"{mine['_id']}:{theirs['_id']}:{now().timestamp()}"
+    won, turns, log = _fight(mine, data.BUGDEX[theirs["species_id"]], level_of(theirs), seed)
+    winner, loser = (trainer, opponent) if won else (opponent, trainer)
+    winner_bugmon = mine if won else theirs
+    db.bugmons.update_one({"_id": winner_bugmon["_id"]}, {"$inc": {"xp": data.XP_PER_WIN}})
+    add_points(winner["_id"], data.POINTS_WIN, wins=1)
+    add_points(loser["_id"], losses=1)
+    c = {"kind": "pvp", "challenger_id": trainer["_id"], "opponent_id": opponent["_id"],
+         "challenger": _side(mine, trainer["name"]), "opponent": _side(theirs, opponent["name"]),
+         "winner_id": winner["_id"], "winner_name": winner["name"], "loser_name": loser["name"],
+         "turns": turns, "log": log, "created_at": now()}
+    c["_id"] = db.challenges.insert_one(c)
+    return challenge_out(c)
 
 
-@router.post("/{challenge_id}/decline", response_model=ChallengeOut, summary="Rifiuta la sfida")
-def decline(challenge_id: int, trainer: Trainer = Depends(current_trainer),
-            db: Session = Depends(get_db)) -> ChallengeOut:
-    c = _get(db, challenge_id)
-    if c.opponent_id != trainer.id:
-        raise GameError(403, "NOT_YOUR_CHALLENGE", "Solo l'allenatore sfidato può rifiutare.")
-    if c.status != "PENDING":
-        raise GameError(409, "CHALLENGE_CLOSED", f"La sfida è già {c.status}.")
-    c.status = "DECLINED"
-    db.commit()
-    return challenge_out(db, c)
+@router.get("/challenges", summary="Lo storico delle tue sfide (fatte e ricevute)")
+def list_challenges(trainer: dict = Depends(current_trainer)) -> list[dict]:
+    rows = get_db().challenges.find({"$or": [{"challenger_id": trainer["_id"]}, {"opponent_id": trainer["_id"]}]},
+                                    sort=[("created_at", -1)], limit=30)
+    return [challenge_out(c) for c in rows]
+
+
+def _mission(mission_id: str) -> dict:
+    m = MISSIONS.get(mission_id)
+    if m is None:
+        raise GameError(404, "MISSION_NOT_FOUND", "Missione non trovata.")
+    return m
+
+
+@router.get("/missions", tags=["missions"], summary="Le missioni contro gli avversari speciali")
+def list_missions(trainer: dict = Depends(current_trainer)) -> list[dict]:
+    done = set(trainer.get("missions_done", []))
+    return [{**{k: v for k, v in m.items() if k != "species_id"},
+             "bugmon": {"species": species_ref(data.BUGDEX[m["species_id"]]), "level": m["level"]},
+             "completed": m["id"] in done} for m in MISSIONS.values()]
+
+
+@router.post("/missions/{mission_id}/fight", tags=["missions"], summary="Combatti contro l'avversario della missione")
+def fight_mission(mission_id: str, body: MissionFightIn, trainer: dict = Depends(current_trainer)) -> dict:
+    m = _mission(mission_id)
+    mine = own_bugmon(trainer, body.bugmon_id)
+    won, turns, log = _fight(mine, data.BUGDEX[m["species_id"]], m["level"], f"{mission_id}:{mine['_id']}:{now().timestamp()}")
+    db = get_db()
+    if won:
+        db.bugmons.update_one({"_id": mine["_id"]}, {"$inc": {"xp": data.XP_PER_WIN}})
+        first = mission_id not in trainer.get("missions_done", [])
+        add_points(trainer["_id"], m["reward_points"] if first else 0, wins=1)
+        db.trainers.update_one({"_id": trainer["_id"]}, {"$addToSet": {"missions_done": mission_id}})
+    else:
+        add_points(trainer["_id"], losses=1)
+    return {"mission": m["id"], "won": won, "turns": turns, "log": log,
+            "message": f"Hai battuto {m['name']}!" if won else f"{m['name']} ti ha battuto."}
+
+
+@router.post("/missions/{mission_id}/flee", tags=["missions"], summary="Scappa dalla missione")
+def flee_mission(mission_id: str, _: dict = Depends(current_trainer)) -> dict:
+    m = _mission(mission_id)
+    return {"mission": m["id"], "message": f"Sei scappato da {m['name']}. Potrai riprovare quando vuoi."}

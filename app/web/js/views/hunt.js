@@ -1,12 +1,12 @@
 import { api } from "../api.js";
-import { errorBox, h, page, rarityTag, toast, typeTag } from "../ui.js";
+import { errorBox, h, input, page, rarityTag, toast, typeTag } from "../ui.js";
 import { sprite } from "../sprite.js";
 
 export function huntView() {
-  const stage = h("div", { class: "card stage", testid: "encounter-stage" },
+  const stage = h("div", { class: "card stage", id: "encounter-stage", testid: "encounter-stage" },
     h("p", { class: "muted" }, "L'erba alta si muove... chissà cosa si nasconde nel codice."));
-  const seed = h("input", { placeholder: "seed (facoltativo)", testid: "encounter-seed" });
-  const search = h("button", { testid: "start-encounter" }, "Cerca nell'erba alta");
+  const seed = input("encounter-seed", { placeholder: "seed (facoltativo)", "aria-label": "Seed" });
+  const search = h("button", { type: "button", class: "btn btn-primary", id: "start-encounter", testid: "start-encounter" }, "Cerca nell'erba alta");
 
   search.addEventListener("click", async () => {
     search.disabled = true;
@@ -20,36 +20,32 @@ export function huntView() {
     }
   });
 
-  return page("Caccia", h("div", { class: "toolbar" }, search, seed), stage);
+  return page("hunt", "Caccia", h("div", { class: "toolbar" }, search, seed), stage);
 }
 
 function drawEncounter(stage, enc) {
-  const message = h("p", { class: "message", testid: "catch-message" }, `Un ${enc.species.name} selvatico è apparso!`);
-  const attempts = h("p", { class: "muted", testid: "attempts-left" }, `Tentativi rimasti: ${enc.attempts_left}`);
-  const art = h("div", { class: "art", testid: "encounter-art" }, sprite(enc.species, { size: 160 }));
-  const balls = [
-    ["net", "Rete", enc.catch_chance.net],
-    ["debugger", "Debugger", enc.catch_chance.debugger],
-  ].map(([ball, label, chance]) => h("button", { testid: `catch-${ball}`, "data-ball": ball },
-    `${label} (${Math.round(chance * 100)}%)`));
-
+  let state = enc;
+  const message = h("p", { class: "message", id: "catch-message", testid: "catch-message" }, `Un ${enc.species.name} selvatico è apparso!`);
+  const attempts = h("p", { class: "muted", id: "attempts-left", testid: "attempts-left" });
+  const showAttempts = () => { attempts.textContent = `Tentativi rimasti: ${state.attempts_left - state.attempts}`; };
+  const art = h("div", { class: "art", id: "encounter-art", testid: "encounter-art" }, sprite(enc.species, { size: 160 }));
+  const pct = { net: enc.catch_chance.net, debugger: enc.catch_chance.net * 1.5 };
+  const balls = [["net", "Rete"], ["debugger", "Debugger"]].map(([ball, label]) =>
+    h("button", { type: "button", class: "btn btn-primary ball", id: `catch-${ball}`, testid: `catch-${ball}`, "data-ball": ball },
+      `${label} (${Math.round(pct[ball] * 100)}%)`));
   const setEnabled = (on) => balls.forEach((b) => { b.disabled = !on; });
 
   balls.forEach((button) => button.addEventListener("click", async () => {
-    // Block double clicks while the throw is in flight.
     setEnabled(false);
     art.classList.add("throwing");
     try {
       const res = await api(`/encounters/${enc.id}/catch`, { method: "POST", body: { ball: button.dataset.ball } });
+      state = { ...state, attempts: state.attempts + 1, attempts_left: res.attempts_left, status: res.status };
       message.textContent = res.message;
-      attempts.textContent = `Tentativi rimasti: ${res.attempts_left}`;
+      showAttempts();
       stage.dataset.status = res.status;
-      if (res.caught) {
-        art.classList.add("caught");
-        toast(res.message, "ok");
-      } else if (res.status === "FLED") {
-        art.classList.add("fled");
-      }
+      if (res.caught) { art.classList.add("caught"); toast(res.message, "ok"); }
+      else if (res.status === "FLED") art.classList.add("fled");
       setEnabled(res.status === "OPEN");
     } catch (err) {
       message.textContent = err.message;
@@ -60,12 +56,14 @@ function drawEncounter(stage, enc) {
   }));
 
   stage.dataset.status = enc.status;
+  stage.dataset.encounterId = enc.id;
+  showAttempts();
   stage.replaceChildren(
     art,
-    h("h2", { testid: "encounter-name" }, enc.species.name, h("small", { testid: "encounter-level" }, ` Lv. ${enc.level}`)),
+    h("h2", { class: "encounter-name", id: "encounter-name", testid: "encounter-name" }, enc.species.name,
+      h("small", { id: "encounter-level", testid: "encounter-level" }, ` Lv. ${enc.level}`)),
     h("div", { class: "tags" }, typeTag(enc.species.type), rarityTag(enc.species.rarity)),
     message, attempts,
     h("div", { class: "actions" }, balls),
-    h("p", { class: "muted small", testid: "encounter-seed-used" }, `seed: ${enc.seed}`),
-  );
+    h("p", { class: "muted small", id: "encounter-seed-used", testid: "encounter-seed-used" }, `seed: ${enc.seed}`));
 }

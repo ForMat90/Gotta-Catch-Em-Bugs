@@ -1,0 +1,1511 @@
+openapi: 3.1.0
+info:
+  title: Gotta Catch 'Em Bugs
+  description: 'Cattura i bug, mettili in squadra, falli combattere. Un gioco fatto
+    per essere testato.
+
+
+    Autenticazione: `POST /api/auth/login` con email e password, poi il token in `Authorization:
+    Bearer <token>` (pulsante **Authorize** qui sopra).'
+  version: 2.0.0
+paths:
+  /api/health:
+    get:
+      tags:
+      - system
+      summary: Stato del servizio e del database
+      operationId: health_api_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Health Api Health Get
+  /api/metrics:
+    get:
+      tags:
+      - system
+      summary: Richieste in corso e servite, per endpoint (utile nei test di carico)
+      operationId: get_metrics_api_metrics_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Metrics Api Metrics Get
+  /api/openapi.yaml:
+    get:
+      tags:
+      - system
+      summary: La specifica OpenAPI in YAML (per Postman, Insomnia, Bruno...)
+      operationId: openapi_yaml_api_openapi_yaml_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            text/plain:
+              schema:
+                type: string
+  /api/auth/register:
+    post:
+      tags:
+      - auth
+      summary: Registra un allenatore
+      operationId: register_api_auth_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Register Api Auth Register Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/auth/login:
+    post:
+      tags:
+      - auth
+      summary: 'Login con email e password: restituisce il JWT'
+      operationId: login_api_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Login Api Auth Login Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/auth/me:
+    get:
+      tags:
+      - auth
+      summary: L'allenatore del token
+      operationId: me_api_auth_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Me Api Auth Me Get
+      security:
+      - HTTPBearer: []
+  /api/auth/squads:
+    get:
+      tags:
+      - auth
+      summary: Le squadre
+      operationId: squads_api_auth_squads_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  additionalProperties: true
+                  type: object
+                type: array
+                title: Response Squads Api Auth Squads Get
+  /api/bugdex:
+    get:
+      tags:
+      - bugdex
+      summary: Il catalogo dei Bugmon
+      operationId: list_species_api_bugdex_get
+      parameters:
+      - name: type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/BugType'
+          - type: 'null'
+          title: Type
+      - name: rarity
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/Rarity'
+          - type: 'null'
+          title: Rarity
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+                title: Response List Species Api Bugdex Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/bugdex/{id_or_slug}:
+    get:
+      tags:
+      - bugdex
+      summary: Una specie per numero o per slug
+      operationId: get_species_api_bugdex__id_or_slug__get
+      parameters:
+      - name: id_or_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id Or Slug
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Species Api Bugdex  Id Or Slug  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/types:
+    get:
+      tags:
+      - bugdex
+      summary: I tipi di bug
+      operationId: list_types_api_types_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  type: string
+                type: array
+                title: Response List Types Api Types Get
+  /api/types/effectiveness:
+    get:
+      tags:
+      - bugdex
+      summary: Moltiplicatore di danno di un tipo che attacca un altro
+      operationId: get_effectiveness_api_types_effectiveness_get
+      parameters:
+      - name: attacker
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/BugType'
+      - name: defender
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/BugType'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Effectiveness Api Types Effectiveness Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/types/chart:
+    get:
+      tags:
+      - bugdex
+      summary: Tabella completa attaccante → difensore → moltiplicatore
+      operationId: get_chart_api_types_chart_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Chart Api Types Chart Get
+  /api/encounters:
+    post:
+      tags:
+      - encounters
+      summary: Cerca un Bugmon selvatico (stesso seed = stesso incontro)
+      operationId: start_encounter_api_encounters_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/EncounterIn'
+              - type: 'null'
+              title: Body
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Start Encounter Api Encounters Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/encounters/{encounter_id}:
+    get:
+      tags:
+      - encounters
+      summary: Stato di un incontro
+      operationId: get_encounter_api_encounters__encounter_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: encounter_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Encounter Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Encounter Api Encounters  Encounter Id  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/encounters/{encounter_id}/catch:
+    post:
+      tags:
+      - encounters
+      summary: Lancia una rete o un debugger
+      operationId: catch_api_encounters__encounter_id__catch_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: encounter_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Encounter Id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/CatchIn'
+              - type: 'null'
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Catch Api Encounters  Encounter Id  Catch Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/team:
+    get:
+      tags:
+      - team
+      summary: Il tuo team (massimo 6)
+      operationId: get_team_api_team_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  additionalProperties: true
+                  type: object
+                type: array
+                title: Response Get Team Api Team Get
+      security:
+      - HTTPBearer: []
+  /api/team/{bugmon_id}:
+    get:
+      tags:
+      - team
+      summary: Un Bugmon del tuo team
+      operationId: get_bugmon_api_team__bugmon_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: bugmon_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Bugmon Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Bugmon Api Team  Bugmon Id  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - team
+      summary: Dai (o togli) un soprannome
+      operationId: rename_api_team__bugmon_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: bugmon_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Bugmon Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NicknameIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Rename Api Team  Bugmon Id  Patch
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - team
+      summary: Libera un Bugmon
+      operationId: release_api_team__bugmon_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: bugmon_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Bugmon Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/battles:
+    post:
+      tags:
+      - battles
+      summary: Sfida un Bugmon selvatico (stesso seed = stessa battaglia)
+      operationId: start_battle_api_battles_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BattleIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Start Battle Api Battles Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/battles/{battle_id}:
+    get:
+      tags:
+      - battles
+      summary: Stato di una battaglia
+      operationId: get_battle_api_battles__battle_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: battle_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Battle Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Battle Api Battles  Battle Id  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/battles/{battle_id}/turn:
+    post:
+      tags:
+      - battles
+      summary: Gioca un turno scegliendo una mossa
+      operationId: play_turn_api_battles__battle_id__turn_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: battle_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Battle Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TurnIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Play Turn Api Battles  Battle Id  Turn Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/battles/predict:
+    post:
+      tags:
+      - battles
+      summary: Probabilità di vittoria (Monte Carlo, fino a 500 simulazioni)
+      operationId: predict_api_battles_predict_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PredictIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Predict Api Battles Predict Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/opponents:
+    get:
+      tags:
+      - challenges
+      summary: Gli altri allenatori con la loro squadra attuale
+      operationId: opponents_api_opponents_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  additionalProperties: true
+                  type: object
+                type: array
+                title: Response Opponents Api Opponents Get
+      security:
+      - HTTPBearer: []
+  /api/challenges:
+    get:
+      tags:
+      - challenges
+      summary: Lo storico delle tue sfide (fatte e ricevute)
+      operationId: list_challenges_api_challenges_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  additionalProperties: true
+                  type: object
+                type: array
+                title: Response List Challenges Api Challenges Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - challenges
+      summary: 'Sfida un allenatore: si combatte subito contro il Bugmon più forte
+        della sua squadra attuale'
+      operationId: create_challenge_api_challenges_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Create Challenge Api Challenges Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/missions:
+    get:
+      tags:
+      - challenges
+      - missions
+      summary: Le missioni contro gli avversari speciali
+      operationId: list_missions_api_missions_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  additionalProperties: true
+                  type: object
+                type: array
+                title: Response List Missions Api Missions Get
+      security:
+      - HTTPBearer: []
+  /api/missions/{mission_id}/fight:
+    post:
+      tags:
+      - challenges
+      - missions
+      summary: Combatti contro l'avversario della missione
+      operationId: fight_mission_api_missions__mission_id__fight_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: mission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Mission Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MissionFightIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Fight Mission Api Missions  Mission Id  Fight Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/missions/{mission_id}/flee:
+    post:
+      tags:
+      - challenges
+      - missions
+      summary: Scappa dalla missione
+      operationId: flee_mission_api_missions__mission_id__flee_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: mission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Mission Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Flee Mission Api Missions  Mission Id  Flee Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/leaderboard:
+    get:
+      tags:
+      - leaderboard
+      summary: 'Classifica: punti, poi vittorie, poi nome'
+      operationId: leaderboard_api_leaderboard_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          default: 10
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+                title: Response Leaderboard Api Leaderboard Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/legendary:
+    get:
+      tags:
+      - legendary
+      summary: Stato della Caccia all'Heisenbug (orari, vincitori, il tuo tentativo)
+      operationId: status_api_legendary_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Status Api Legendary Get
+      security:
+      - HTTPBearer: []
+  /api/legendary/attempt:
+    post:
+      tags:
+      - legendary
+      summary: 'Un tentativo a testa durante l''evento: il primo che arriva cattura
+        Heisenbug'
+      operationId: attempt_api_legendary_attempt_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /api/rules:
+    get:
+      tags:
+      - contest
+      summary: Le regole del gioco, per sezione (servono per segnalare i bug)
+      operationId: get_rules_api_rules_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Rules Api Rules Get
+  /api/contest:
+    get:
+      tags:
+      - contest
+      summary: Fase attuale della gara
+      operationId: get_contest_api_contest_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Contest Api Contest Get
+  /api/reports:
+    get:
+      tags:
+      - contest
+      summary: Le segnalazioni della tua squadra
+      operationId: my_reports_api_reports_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  additionalProperties: true
+                  type: object
+                type: array
+                title: Response My Reports Api Reports Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - contest
+      summary: Segnala un bug (Fase 1) o la sua prova automatica (Fase 2)
+      operationId: create_report_api_reports_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Create Report Api Reports Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/scoreboard:
+    get:
+      tags:
+      - contest
+      summary: Il tabellone in tempo reale
+      operationId: scoreboard_api_scoreboard_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Scoreboard Api Scoreboard Get
+  /api/loadtest/trainers:
+    post:
+      tags:
+      - load testing
+      summary: Crea in un colpo N allenatori di prova e restituisce i loro token
+      operationId: create_trainers_api_loadtest_trainers_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrainersIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Create Trainers Api Loadtest Trainers Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/loadtest/cleanup:
+    post:
+      tags:
+      - load testing
+      summary: Cancella tutti gli allenatori di prova e i loro dati
+      operationId: cleanup_api_loadtest_cleanup_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Cleanup Api Loadtest Cleanup Post
+      security:
+      - HTTPBearer: []
+  /api/admin/contest:
+    get:
+      tags:
+      - admin
+      summary: Impostazioni della gara
+      operationId: get_contest_api_admin_contest_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Get Contest Api Admin Contest Get
+      security:
+      - HTTPBearer: []
+    put:
+      tags:
+      - admin
+      summary: Cambia fase, punti del TL e bonus
+      operationId: update_contest_api_admin_contest_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContestIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Update Contest Api Admin Contest Put
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/admin/reports:
+    get:
+      tags:
+      - admin
+      summary: Tutte le segnalazioni (filtro per stato)
+      operationId: list_reports_api_admin_reports_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+                title: Response List Reports Api Admin Reports Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/reports/{report_id}/approve:
+    post:
+      tags:
+      - admin
+      summary: Approva una prova della Fase 2
+      operationId: approve_api_admin_reports__report_id__approve_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: report_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Report Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Approve Api Admin Reports  Report Id  Approve Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/reports/{report_id}/reject:
+    post:
+      tags:
+      - admin
+      summary: Respingi una prova della Fase 2
+      operationId: reject_api_admin_reports__report_id__reject_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: report_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Report Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Reject Api Admin Reports  Report Id  Reject Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/legendary/mode:
+    post:
+      tags:
+      - admin
+      summary: 'Evento leggendario: auto (orario), open (aperto ora), closed'
+      operationId: legendary_mode_api_admin_legendary_mode_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LegendaryModeIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Legendary Mode Api Admin Legendary Mode Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/admin/legendary/reset:
+    post:
+      tags:
+      - admin
+      summary: Azzera vincitori e tentativi dell'evento in corso
+      operationId: legendary_reset_api_admin_legendary_reset_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Legendary Reset Api Admin Legendary Reset Post
+      security:
+      - HTTPBearer: []
+  /api/admin/reset-game:
+    post:
+      tags:
+      - admin
+      summary: Cancella giocatori e dati di gioco (tiene admin e segnalazioni)
+      operationId: reset_game_api_admin_reset_game_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Reset Game Api Admin Reset Game Post
+      security:
+      - HTTPBearer: []
+  /api/admin/reset-contest:
+    post:
+      tags:
+      - admin
+      summary: Cancella segnalazioni e punteggi della gara
+      operationId: reset_contest_api_admin_reset_contest_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Reset Contest Api Admin Reset Contest Post
+      security:
+      - HTTPBearer: []
+components:
+  schemas:
+    BattleIn:
+      properties:
+        bugmon_id:
+          type: string
+          title: Bugmon Id
+        seed:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Seed
+      type: object
+      required:
+      - bugmon_id
+      title: BattleIn
+    BugType:
+      type: string
+      enum:
+      - LOGIC
+      - MEMORY
+      - CONCURRENCY
+      - NETWORK
+      - UI
+      - CHAOS
+      title: BugType
+    CatchIn:
+      properties:
+        ball:
+          type: string
+          enum:
+          - net
+          - debugger
+          title: Ball
+          default: net
+      type: object
+      title: CatchIn
+    ChallengeIn:
+      properties:
+        opponent_id:
+          type: string
+          title: Opponent Id
+        bugmon_id:
+          type: string
+          title: Bugmon Id
+      type: object
+      required:
+      - opponent_id
+      - bugmon_id
+      title: ChallengeIn
+    ContestIn:
+      properties:
+        phase:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Phase
+        tl:
+          anyOf:
+          - additionalProperties:
+              type: integer
+            type: object
+          - type: 'null'
+          title: Tl
+        bonus:
+          anyOf:
+          - additionalProperties:
+              type: integer
+            type: object
+          - type: 'null'
+          title: Bonus
+      type: object
+      title: ContestIn
+    EncounterIn:
+      properties:
+        seed:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Seed
+          description: Stesso seed, stesso incontro.
+      type: object
+      title: EncounterIn
+    FighterIn:
+      properties:
+        species:
+          type: string
+          title: Species
+          examples:
+          - race-condition
+        level:
+          type: integer
+          maximum: 50.0
+          minimum: 1.0
+          title: Level
+      type: object
+      required:
+      - species
+      - level
+      title: FighterIn
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    LegendaryModeIn:
+      properties:
+        mode:
+          type: string
+          enum:
+          - auto
+          - open
+          - closed
+          title: Mode
+      type: object
+      required:
+      - mode
+      title: LegendaryModeIn
+    LoginIn:
+      properties:
+        email:
+          type: string
+          title: Email
+        password:
+          type: string
+          title: Password
+      type: object
+      required:
+      - email
+      - password
+      title: LoginIn
+    MissionFightIn:
+      properties:
+        bugmon_id:
+          type: string
+          title: Bugmon Id
+      type: object
+      required:
+      - bugmon_id
+      title: MissionFightIn
+    NicknameIn:
+      properties:
+        nickname:
+          anyOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+          title: Nickname
+      type: object
+      title: NicknameIn
+    PredictIn:
+      properties:
+        attacker:
+          $ref: '#/components/schemas/FighterIn'
+        defender:
+          $ref: '#/components/schemas/FighterIn'
+        simulations:
+          type: integer
+          maximum: 500.0
+          minimum: 1.0
+          title: Simulations
+          default: 100
+        seed:
+          type: string
+          title: Seed
+          default: predict
+      type: object
+      required:
+      - attacker
+      - defender
+      title: PredictIn
+    Rarity:
+      type: string
+      enum:
+      - COMMON
+      - UNCOMMON
+      - RARE
+      - LEGENDARY
+      title: Rarity
+    RegisterIn:
+      properties:
+        email:
+          type: string
+          title: Email
+          examples:
+          - mario.rossi@azienda.it
+        password:
+          type: string
+          title: Password
+          examples:
+          - catchemall1
+        name:
+          type: string
+          title: Name
+          description: Nome visualizzato, 3-20 caratteri
+          examples:
+          - Mario
+        squad:
+          type: string
+          enum:
+          - robot
+          - playwright
+          - performance
+          title: Squad
+        starter:
+          type: string
+          enum:
+          - null-pointer
+          - memory-leak
+          - div-storto
+          title: Starter
+      type: object
+      required:
+      - email
+      - password
+      - name
+      - squad
+      - starter
+      title: RegisterIn
+    ReportIn:
+      properties:
+        section:
+          type: string
+          title: Section
+          examples:
+          - CAC
+        rule:
+          type: string
+          title: Rule
+          examples:
+          - CAC-01
+        title:
+          type: string
+          maxLength: 120
+          minLength: 3
+          title: Title
+        steps:
+          type: string
+          maxLength: 2000
+          title: Steps
+          default: ''
+        expected:
+          type: string
+          maxLength: 1000
+          title: Expected
+          default: ''
+        actual:
+          type: string
+          maxLength: 1000
+          title: Actual
+          default: ''
+        test_name:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Test Name
+          description: 'Fase 2: nome del test automatico'
+        link:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Link
+          description: 'Fase 2: link alla pipeline o al report'
+      type: object
+      required:
+      - section
+      - rule
+      - title
+      title: ReportIn
+    TrainersIn:
+      properties:
+        count:
+          type: integer
+          maximum: 200.0
+          minimum: 1.0
+          title: Count
+          default: 50
+        prefix:
+          type: string
+          pattern: ^[a-z0-9-]{1,12}$
+          title: Prefix
+          default: lt
+      type: object
+      title: TrainersIn
+    TurnIn:
+      properties:
+        move:
+          type: string
+          title: Move
+      type: object
+      required:
+      - move
+      title: TurnIn
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer

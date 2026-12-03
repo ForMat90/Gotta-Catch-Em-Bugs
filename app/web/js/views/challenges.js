@@ -1,78 +1,77 @@
-import { api } from "../api.js";
-import { webBug } from "../app.js";
-import { h, page, toast } from "../ui.js";
+import { api, session } from "../api.js";
+import { fmtTime, h, page, select, toast } from "../ui.js";
+import { sprite } from "../sprite.js";
 
-function bugmonSelect(team, testid) {
-  return h("select", { testid, required: true },
-    team.map((b) => h("option", { value: b.id }, `${b.nickname || b.species.name} (Lv. ${b.level})`)));
+function teamSelect(id, team) {
+  return select(id, team.map((b) => [b.id, `${b.nickname || b.species.name} (Lv. ${b.level})`]), { "aria-label": "Il tuo Bugmon" });
 }
 
-function row(c, me, team, refresh) {
-  const incoming = c.opponent === me && c.status === "PENDING";
-  const parts = [
-    h("strong", { testid: "challenge-players" }, `${c.challenger} vs ${c.opponent}`),
-    h("span", { class: `tag status-${c.status.toLowerCase()}`, testid: "challenge-status" }, c.status),
-  ];
-  if (c.status === "DONE") {
-    let winner = c.winner;
-    if (webBug("challenge-winner-view") && c.challenger === me) {
-      winner = c.winner === c.challenger ? c.opponent : c.challenger;
-    }
-    parts.push(h("span", { testid: "challenge-winner" }, `Vince ${winner} in ${c.turns} turni`));
-  }
-  if (incoming) {
-    const select = bugmonSelect(team, "accept-bugmon");
-    parts.push(select,
-      h("button", { testid: "accept-challenge", onclick: async () => {
-        try {
-          const done = await api(`/challenges/${c.id}/accept`, { method: "POST", body: { bugmon_id: Number(select.value) } });
-          toast(`Ha vinto ${done.winner}!`, done.winner === me ? "ok" : "error");
-          refresh();
-        } catch (err) { toast(err.message, "error"); }
-      } }, "Accetta"),
-      h("button", { class: "ghost", testid: "decline-challenge", onclick: async () => {
-        try { await api(`/challenges/${c.id}/decline`, { method: "POST" }); refresh(); } catch (err) { toast(err.message, "error"); }
-      } }, "Rifiuta"));
-  }
-  return h("li", { class: "card row", testid: `challenge-${c.id}`, "data-status": c.status }, parts);
+function resultBox(res) {
+  const me = session.name;
+  const won = res.loser_name === me;
+  return h("div", { class: `result ${won ? "result-won" : "result-lost"}`, id: "challenge-result", testid: "challenge-result" },
+    h("strong", { testid: "challenge-result-title" }, won ? "Hai vinto! 🎉" : "Hai perso..."),
+    h("span", {}, ` ${res.challenger.name} (Lv. ${res.challenger.level}) contro ${res.opponent.name} di ${res.opponent.trainer} (Lv. ${res.opponent.level}) · ${res.turns} turni`));
+}
+
+function historyRow(c) {
+  return h("li", { class: "card row history-row", id: `challenge-${c.id}`, testid: `challenge-${c.id}`, "data-winner": c.winner_name },
+    h("span", { class: "muted small" }, fmtTime(c.created_at)),
+    h("strong", { testid: "challenge-players" }, `${c.challenger.trainer} vs ${c.opponent.trainer}`),
+    h("span", { testid: "challenge-winner" }, `Vince ${c.winner_name} in ${c.turns} turni`));
 }
 
 export async function challengesView() {
-  const me = (await api("/auth/me")).username;
-  const list = h("ul", { class: "list", testid: "challenge-list" });
-  const team = await api("/team");
+  const [opponents, team, missions] = await Promise.all([api("/opponents"), api("/team"), api("/missions")]);
+  const resultSlot = h("div", { id: "challenge-result-slot" });
+  const history = h("ul", { class: "list", id: "challenge-history", testid: "challenge-history" });
 
-  const opponent = h("input", { placeholder: "username avversario", testid: "challenge-opponent", required: true });
-  const mine = bugmonSelect(team, "challenge-bugmon");
-  const send = h("button", { testid: "send-challenge" }, "Sfida!");
-  const form = h("form", { class: "card toolbar", testid: "challenge-form" }, opponent, mine, send);
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    // One click, one challenge: the button stays disabled while the request is in flight.
-    if (!webBug("challenge-double-submit")) {
-      if (send.disabled) return;
-      send.disabled = true;
-    }
-    try {
-      await api("/challenges", { method: "POST", body: { opponent: opponent.value.trim(), bugmon_id: Number(mine.value) } });
-      toast(`Sfida inviata a ${opponent.value.trim()}.`, "ok");
-      opponent.value = "";
-      refresh();
-    } catch (err) {
-      toast(err.message, "error");
-    } finally {
-      send.disabled = false;
-    }
+  const refreshHistory = async () => {
+    const rows = await api("/challenges");
+    history.replaceChildren(...(rows.length ? rows.map(historyRow) : [h("p", { class: "muted", testid: "no-challenges" }, "Nessuna sfida, per ora.")]));
+  };
+
+  const opponentCards = opponents.map((o) => {
+    const pick = teamSelect(`challenge-bugmon-${o.id}`, team);
+    const go = h("button", { type: "button", class: "btn btn-primary", id: `send-challenge-${o.id}`, testid: "send-challenge" }, "Sfida!");
+    go.addEventListener("click", async () => {
+      go.disabled = true;
+      try {
+        const res = await api("/challenges", { method: "POST", body: { opponent_id: o.id, bugmon_id: pick.value } });
+        resultSlot.replaceChildren(resultBox(res));
+        await refreshHistory();
+      } catch (err) { toast(err.message, "error"); } finally { go.disabled = false; }
+    });
+    return h("article", { class: "card opponent-card", id: `opponent-${o.id}`, testid: `opponent-${o.id}`, "data-name": o.name },
+      h("h3", { class: "opponent-name", testid: "opponent-name" }, o.name),
+      h("p", { class: "muted small" }, `${o.wins} vittorie · ${o.losses} sconfitte`),
+      h("ul", { class: "opponent-team", testid: "opponent-team" },
+        o.team.map((b) => h("li", { class: "opponent-bugmon", testid: "opponent-bugmon", "data-level": b.level }, `${b.nickname || b.species.name} · Lv. ${b.level}`))),
+      h("div", { class: "inline" }, pick, go));
   });
 
-  const refresh = async () => {
-    const challenges = await api("/challenges");
-    list.replaceChildren(...(challenges.length
-      ? challenges.map((c) => row(c, me, team, refresh))
-      : [h("p", { class: "muted", testid: "no-challenges" }, "Nessuna sfida, per ora.")]));
-  };
-  await refresh();
-  // New challenges show up without reloading the page.
-  const timer = setInterval(() => refresh().catch(() => {}), 3000);
-  return { node: page("Sfide", form, list), cleanup: () => clearInterval(timer) };
+  const missionCards = missions.map((m) => {
+    const pick = teamSelect(`mission-bugmon-${m.id}`, team);
+    const out = h("p", { class: "message", id: `mission-message-${m.id}`, testid: "mission-message" });
+    const fight = h("button", { type: "button", class: "btn btn-primary", id: `mission-fight-${m.id}`, testid: "mission-fight" }, "Combatti");
+    const flee = h("button", { type: "button", class: "btn btn-ghost", id: `mission-flee-${m.id}`, testid: "mission-flee" }, "Fuggi");
+    flee.addEventListener("click", async () => {
+      try { out.textContent = (await api(`/missions/${m.id}/flee`, { method: "POST" })).message; } catch (err) { toast(err.message, "error"); }
+    });
+    return h("article", { class: "card mission-card", id: `mission-${m.id}`, testid: `mission-${m.id}`, "data-completed": String(m.completed) },
+      sprite(m.bugmon.species, { size: 90 }),
+      h("h3", { class: "mission-name", testid: "mission-name" }, m.name),
+      h("p", { class: "muted" }, m.description),
+      h("p", { class: "small" }, `${m.bugmon.species.name} · Lv. ${m.bugmon.level} · Premio: ${m.reward_points} punti${m.completed ? " · ✅ completata" : ""}`),
+      h("div", { class: "inline" }, pick, fight, flee), out);
+  });
+
+  await refreshHistory();
+  return page("challenges", "Sfide",
+    h("p", { class: "muted" }, "Sfida un allenatore: il tuo Bugmon combatte subito contro il più forte della sua squadra attuale."),
+    resultSlot,
+    h("h2", {}, "Missioni"), h("div", { class: "grid", id: "mission-list", testid: "mission-list" }, missionCards),
+    h("h2", {}, "Avversari"), h("div", { class: "grid", id: "opponent-list", testid: "opponent-list" },
+      opponentCards.length ? opponentCards : [h("p", { class: "muted" }, "Nessun altro allenatore, per ora.")]),
+    h("h2", {}, "Storico"), history);
 }

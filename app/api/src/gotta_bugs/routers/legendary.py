@@ -1,63 +1,74 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, status
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
 
-from .. import bugs
+from ..config import get_settings
 from ..db import get_db
 from ..errors import GameError
 from ..game import data
-from ..models import LegendaryClaim, OwnedBugmon, Trainer
-from ..schemas import BugmonOut, LegendaryOut, bugmon_out, species_ref
 from ..security import current_trainer
-from .deps import ensure_team_has_room
+from ..services import add_bugmon, add_points, ensure_room, now, species_ref
 
 router = APIRouter(prefix="/legendary", tags=["legendary"])
 
 LEGENDARY_LEVEL = 40
 
 
-def _owner(db: Session) -> str | None:
-    if bugs.is_on("legendary-race"):
-        row = db.scalar(select(OwnedBugmon).where(OwnedBugmon.species_id == data.LEGENDARY_SPECIES_ID)
-                        .order_by(OwnedBugmon.id))
-        return row.trainer.username if row else None
-    claim = db.get(LegendaryClaim, data.LEGENDARY_SPECIES_ID)
-    return db.get(Trainer, claim.trainer_id).username if claim else None
+def _settings() -> dict:
+    return get_db().settings.find_one({"_id": "legendary"}) or {"mode": "auto", "manual_event": "manual-0"}
 
 
-@router.get("", response_model=LegendaryOut, summary="Lo stato del leggendario Heisenbug")
-def get_legendary(db: Session = Depends(get_db)) -> LegendaryOut:
-    owner = _owner(db)
-    return LegendaryOut(species=species_ref(data.BUGDEX[data.LEGENDARY_SPECIES_ID]),
-                        available=owner is None, owner=owner)
+def current_event() -> tuple[bool, str, dict]:
+    cfg = get_settings()
+    tz = ZoneInfo(cfg.event_timezone)
+    local = datetime.now(tz)
+    start = local.replace(hour=cfg.event_start_hour, minute=0, second=0, microsecond=0)
+    end = local.replace(hour=cfg.event_end_hour, minute=0, second=0, microsecond=0)
+    s = _settings()
+    window = {"start_hour": cfg.event_start_hour, "end_hour": cfg.event_end_hour, "timezone": cfg.event_timezone,
+              "opens_at": start.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+              "closes_at": end.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"), "mode": s["mode"]}
+    if s["mode"] == "open":
+        return True, s["manual_event"], window
+    if s["mode"] == "closed":
+        return False, s["manual_event"], window
+    return start <= local < end, local.strftime("%Y-%m-%d"), window
 
 
-@router.post("/catch", status_code=status.HTTP_201_CREATED, response_model=BugmonOut,
-             summary="Cattura Heisenbug. Ne esiste uno solo: vince il primo che arriva.")
-def catch_legendary(trainer: Trainer = Depends(current_trainer), db: Session = Depends(get_db)) -> BugmonOut:
-    ensure_team_has_room(db, trainer)
-    species_id = data.LEGENDARY_SPECIES_ID
+def winners_of(event_id: str) -> list[dict]:
+    return get_db().legendary_winners.find({"event_id": event_id}, sort=[("at", 1)])
 
-    if bugs.is_on("legendary-race"):
-        already = db.scalar(select(OwnedBugmon).where(OwnedBugmon.species_id == species_id))
-        if already is not None:
-            raise GameError(409, "ALREADY_CLAIMED", "Heisenbug è già stato catturato.")
-        time.sleep(0.25)  # "checking the quantum state..."
-    else:
-        db.add(LegendaryClaim(species_id=species_id, trainer_id=trainer.id))
-        try:
-            db.flush()
-        except IntegrityError:
-            db.rollback()
-            raise GameError(409, "ALREADY_CLAIMED", "Heisenbug è già stato catturato.")
 
-    bugmon = OwnedBugmon(trainer_id=trainer.id, species_id=species_id, base_level=LEGENDARY_LEVEL)
-    db.add(bugmon)
-    trainer.points += data.POINTS_LEGENDARY
-    db.commit()
-    return bugmon_out(bugmon)
+@router.get("", summary="Stato della Caccia all'Heisenbug (orari, vincitori, il tuo tentativo)")
+def status(trainer: dict = Depends(current_trainer)) -> dict:
+    is_open, event_id, window = current_event()
+    attempted = get_db().legendary_attempts.find_one({"event_id": event_id, "trainer_id": trainer["_id"]}) is not None
+    return {"open": is_open, "event_id": event_id, **window,
+            "species": species_ref(data.BUGDEX[data.LEGENDARY_SPECIES_ID]),
+            "winners": [w["name"] for w in winners_of(event_id)], "you_attempted": attempted}
+
+
+@router.post("/attempt", summary="Un tentativo a testa durante l'evento: il primo che arriva cattura Heisenbug")
+def attempt(trainer: dict = Depends(current_trainer)):
+    db = get_db()
+    is_open, event_id, _ = current_event()
+    if not is_open:
+        raise GameError(403, "EVENT_CLOSED", "La Caccia all'Heisenbug è chiusa: torna durante l'orario dell'evento.")
+    if db.legendary_attempts.find_one({"event_id": event_id, "trainer_id": trainer["_id"]}):
+        raise GameError(409, "ALREADY_ATTEMPTED", "Hai già fatto il tuo tentativo per questo evento.")
+    ensure_room(trainer)
+    taken = winners_of(event_id)
+    if taken:
+        db.legendary_attempts.insert_one({"event_id": event_id, "trainer_id": trainer["_id"], "at": now()})
+        return {"caught": False, "message": f"Troppo tardi: Heisenbug è già stato catturato da {taken[0]['name']}."}
+    time.sleep(0.2)
+    db.legendary_attempts.insert_one({"event_id": event_id, "trainer_id": trainer["_id"], "at": now()})
+    db.legendary_winners.insert_one({"event_id": event_id, "trainer_id": trainer["_id"], "name": trainer["name"], "at": now()})
+    add_bugmon(trainer["_id"], data.LEGENDARY_SPECIES_ID, LEGENDARY_LEVEL)
+    add_points(trainer["_id"], data.POINTS_LEGENDARY)
+    return JSONResponse(status_code=201, content={"caught": True, "message": "Ce l'hai fatta: Heisenbug è tuo!"})

@@ -6,7 +6,8 @@ export function h(tag, attrs = {}, ...children) {
     if (value === undefined || value === null || value === false) continue;
     if (key === "class") el.className = value;
     else if (key === "testid") el.dataset.testid = value;
-    else if (key.startsWith("on")) el.addEventListener(key.slice(2).toLowerCase(), value);
+    else if (key === "for") el.htmlFor = value;
+    else if (key.startsWith("on") && typeof value === "function") el.addEventListener(key.slice(2).toLowerCase(), value);
     else if (key === "style" && typeof value === "object") Object.assign(el.style, value);
     else el.setAttribute(key, value === true ? "" : value);
   }
@@ -17,11 +18,28 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+/** A labelled form field: <label for> + input/select with the same id, name and data-testid. */
+export function field(labelText, control, hint) {
+  return h("div", { class: "field" },
+    h("label", { for: control.id, class: "field-label" }, labelText),
+    control,
+    hint ? h("small", { class: "field-hint", id: `${control.id}-hint` }, hint) : null);
+}
+
+export function input(id, attrs = {}) {
+  return h("input", { id, name: attrs.name || id, testid: id, class: "input", ...attrs });
+}
+
+export function select(id, options, attrs = {}) {
+  return h("select", { id, name: attrs.name || id, testid: id, class: "input", ...attrs },
+    options.map(([value, label]) => h("option", { value }, label)));
+}
+
 let toastTimer;
 export function toast(message, kind = "info") {
   const el = document.getElementById("toast");
   el.textContent = message;
-  el.className = `toast ${kind}`;
+  el.className = `toast toast-${kind}`;
   el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
@@ -32,19 +50,25 @@ export const TYPE_LABEL = {
   NETWORK: "Rete", UI: "Interfaccia", CHAOS: "Caos",
 };
 export const RARITY_LABEL = { COMMON: "Comune", UNCOMMON: "Non comune", RARE: "Raro", LEGENDARY: "Leggendario" };
+export const SQUAD_LABEL = { robot: "Robot Framework", playwright: "Playwright", performance: "k6 / JMeter", loadtest: "Load test" };
 
 export function typeTag(type) {
-  return h("span", { class: `tag type-${type.toLowerCase()}`, testid: "type-tag" }, TYPE_LABEL[type] || type);
+  return h("span", { class: `tag type-tag type-${type.toLowerCase()}`, testid: "type-tag", "data-type": type }, TYPE_LABEL[type] || type);
 }
 
 export function rarityTag(rarity) {
-  return h("span", { class: `tag rarity-${rarity.toLowerCase()}`, testid: "rarity-tag" }, RARITY_LABEL[rarity] || rarity);
+  return h("span", { class: `tag rarity-tag rarity-${rarity.toLowerCase()}`, testid: "rarity-tag", "data-rarity": rarity }, RARITY_LABEL[rarity] || rarity);
 }
 
-export function errorBox(err) {
-  return h("p", { class: "error", testid: "error-message" }, err.message);
+export function errorBox(err, id = "error-message") {
+  return h("p", { class: "error", id, testid: id, role: "alert" }, err.message);
 }
 
-export function page(title, ...children) {
-  return h("section", { class: "page" }, h("h1", { testid: "page-title" }, title), ...children);
+export function page(id, title, ...children) {
+  return h("section", { class: `page page-${id}`, id: `page-${id}`, testid: `page-${id}` },
+    h("h1", { class: "page-title", id: "page-title", testid: "page-title" }, title), ...children);
+}
+
+export function fmtTime(iso) {
+  try { return new Date(iso).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }); } catch { return iso; }
 }

@@ -1,7 +1,7 @@
 """Static game data: types, effectiveness chart, moves and the Bugdex.
 
 Everything here is plain data on purpose: the test teams can read the
-same rules in docs/REGOLE_DEL_GIOCO.md and turn them into data-driven tests.
+same rules in the "Regole" page and turn them into data-driven tests.
 """
 
 from __future__ import annotations
@@ -129,7 +129,7 @@ BUGDEX: dict[int, Species] = {s.id: s for s in [
             "Cresce lentamente. Quando te ne accorgi, è già enorme."),
     Species(4, "stack-overflow", "Stack Overflow", BugType.MEMORY, Rarity.RARE, 60, 75, 45, 55,
             ("infinite-recursion", "array-overflow"), "#f48024",
-            "Si chiama da solo. Poi si chiama di nuovo. Poi di nuovo."),
+            "Si\u00a0chiama\u00a0da\u00a0solo.\u00a0Poi\u00a0si\u00a0chiama\u00a0di\u00a0nuovo.\u00a0Poi\u00a0di\u00a0nuovo.\u00a0Poi\u00a0di\u00a0nuovo."),
     Species(5, "race-condition", "Race Condition", BugType.CONCURRENCY, Rarity.RARE, 55, 70, 40, 90,
             ("data-race", "thread-storm"), "#ff5c8a",
             "Velocissimo e imprevedibile: vince chi arriva prima."),
@@ -156,7 +156,7 @@ BUGDEX: dict[int, Species] = {s.id: s for s in [
             "Introvabile in locale, letale in produzione."),
     Species(13, "heisenbug", "Heisenbug", BugType.CHAOS, Rarity.LEGENDARY, 110, 95, 85, 95,
             ("observe", "quantum-flicker", "data-race"), "#111827",
-            "Leggendario. Ne esiste uno solo e scompare quando provi a fare debug."),
+            "Leggendario. Si mostra solo un'ora al giorno e scompare quando provi a fare debug."),
 ]}
 
 STARTERS: dict[str, int] = {"null-pointer": 1, "memory-leak": 3, "div-storto": 10}

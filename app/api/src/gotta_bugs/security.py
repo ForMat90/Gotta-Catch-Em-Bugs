@@ -11,12 +11,10 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .db import get_db
+from .db import get_db, oid
 from .errors import GameError
-from .models import Trainer
 
 ITERATIONS = 60_000
 ALGORITHM = "HS256"
@@ -38,22 +36,19 @@ def verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(digest, base64.b64decode(digest_b64))
 
 
-def create_token(trainer: Trainer) -> tuple[str, int]:
+def create_token(trainer: dict) -> tuple[str, int]:
     settings = get_settings()
     expires_in = settings.jwt_expire_minutes * 60
     payload = {
-        "sub": str(trainer.id),
-        "username": trainer.username,
-        "role": trainer.role,
+        "sub": str(trainer["_id"]),
+        "email": trainer["email"],
+        "role": trainer["role"],
         "exp": datetime.now(timezone.utc) + timedelta(seconds=expires_in),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM), expires_in
 
 
-def current_trainer(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
-    db: Session = Depends(get_db),
-) -> Trainer:
+def current_trainer(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
     if credentials is None:
         raise GameError(401, "NOT_AUTHENTICATED", "Serve un token: fai login e usa 'Authorization: Bearer <token>'.")
     try:
@@ -62,13 +57,13 @@ def current_trainer(
         raise GameError(401, "TOKEN_EXPIRED", "Il token è scaduto, rifai login.")
     except jwt.PyJWTError:
         raise GameError(401, "INVALID_TOKEN", "Token non valido.")
-    trainer = db.get(Trainer, int(payload["sub"]))
+    trainer = get_db().trainers.find_one({"_id": oid(payload["sub"], "TRAINER")})
     if trainer is None:
         raise GameError(401, "INVALID_TOKEN", "L'allenatore di questo token non esiste più.")
     return trainer
 
 
-def admin_trainer(trainer: Trainer = Depends(current_trainer)) -> Trainer:
-    if trainer.role != "admin":
+def admin_trainer(trainer: dict = Depends(current_trainer)) -> dict:
+    if trainer.get("role") != "admin":
         raise GameError(403, "FORBIDDEN", "Serve il ruolo admin.")
     return trainer

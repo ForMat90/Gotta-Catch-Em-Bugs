@@ -1,0 +1,23 @@
+import { api } from "../api.js";
+import { h, page } from "../ui.js";
+
+function ruleList(rules) {
+  return h("ul", { class: "rules" }, rules.map((r) => h("li", { class: "rule", id: `rule-${r.code}`, testid: `rule-${r.code}` },
+    h("code", { class: "rule-code" }, r.code), " ", r.text)));
+}
+
+export async function rulesView() {
+  const [data, contest] = await Promise.all([api("/rules"), api("/contest")]);
+  return page("rules", "Regole",
+    h("div", { class: "card phase-banner", id: "phase-banner", testid: "phase-banner", "data-phase": contest.phase }, `🏁 ${contest.phase_label}`),
+    h("p", { class: "muted" }, "Un bug si segnala indicando la sezione in cui l'hai trovato e la regola che viola. Le regole generali valgono in tutte le sezioni."),
+    h("section", { class: "card" }, h("h2", {}, "Regole generali (tutte le sezioni)"), ruleList(data.general)),
+    data.sections.filter((s) => (data.by_section[s.id] || []).length).map((s) =>
+      h("section", { class: "card", id: `rules-${s.id}`, testid: `rules-${s.id}` }, h("h2", {}, `${s.name} · ${s.id}`), ruleList(data.by_section[s.id]))),
+    h("section", { class: "card" }, h("h2", {}, "Punteggio"),
+      h("ul", {},
+        h("li", {}, "Fase 1 — prima segnalazione corretta di un bug funzionale o visivo: +5 punti. Già trovato da altri: 0. Segnalazione sbagliata: −2."),
+        h("li", {}, "Fase 2 — prova automatica approvata dal TL: +5 (Robot, Playwright) o +10 per i bug di carico (k6 / JMeter)."),
+        h("li", {}, "Giudizio del TL: 500 punti da distribuire tra le squadre, a blocchi di 50."),
+        h("li", {}, "Bonus presentazione finale: fino a 100 punti per squadra."))));
+}

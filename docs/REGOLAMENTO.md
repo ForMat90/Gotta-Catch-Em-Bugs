@@ -1,0 +1,59 @@
+# 🐛 Gotta Catch 'Em Bugs — il regolamento
+
+**Signore e signori tester, benvenuti nell'arena!** Questo sito è pieno di bug, messi lì apposta. Il vostro compito è stanarli.
+
+## Le squadre
+
+3 squadre da 3 tester: **Robot Framework**, **Playwright** e **k6 / JMeter**. Ci si registra con la **mail aziendale** e si sceglie la propria squadra.
+
+## Fase 1 — Caccia libera (manuale, tutti contro tutti)
+
+- Si parte dal giorno stabilito dall'organizzatore e si ha tutto il tempo che serve.
+- Tutte e tre le squadre, k6/JMeter compreso, esplorano il sito **a mano** e segnalano i bug dalla pagina **Segnala un bug**.
+- Ci sono **30 bug funzionali e visivi**, sparsi ovunque, login compreso.
+- La **prima squadra** che segnala correttamente un bug prende **5 punti**; le altre 0.
+- Una segnalazione sbagliata costa **2 punti**: niente tiri alla cieca.
+- Un bug si segnala indicando la **sezione** in cui l'hai trovato e la **regola** che viola (pagina **Regole**).
+
+## Fase 2 — Automazione (ognuno con il suo strumento)
+
+- **Robot Framework e Playwright**: ogni bug funzionale o visivo dimostrato con un **test automatico che fallisce** vale **+5 punti**. Vale qualsiasi dei 30, anche uno trovato da un'altra squadra nella Fase 1.
+- **k6 / JMeter**: i **15 bug di carico** si trovano solo con gli script e valgono **10 punti** l'uno.
+- La prova si invia dalla stessa pagina, con il nome del test e il link alla pipeline o al report. Il TL la verifica.
+- Da questa fase il **codice del sito è disponibile**, per il debug e per la copia locale.
+
+## Il giudizio del Tech Lead
+
+Il TL valuta organizzazione del codice, pipeline e report e distribuisce **500 punti** tra le squadre, a blocchi di 50. Il suo giudizio può confermare la classifica… **oppure ribaltarla.**
+
+**Ma attenzione: nulla è ancora perduto!** C'è un **bonus fino a 100 punti** per la presentazione finale di ogni squadra.
+
+## ⚡ Caccia all'Heisenbug
+
+Ogni giorno **dalle 15:00 alle 16:00**: un tentativo a testa, uno solo lo cattura. O almeno, così dovrebbe essere…
+
+## Fair play
+
+1. Un bug è valido se viola una delle **Regole** o se è evidente a chiunque.
+2. I test di carico si fanno sulla **copia locale**, mai sul sito online.
+3. Non si cancellano i dati degli altri giocatori di proposito.
+4. Ogni segnalazione ha i passi per riprodurla e, nella Fase 2, il test che la dimostra.
+5. Niente soffiate tra squadre.
+6. In caso di dubbio decide l'organizzatore, e la sua parola è definitiva.
+
+## Punteggio in breve
+
+| Cosa | Punti |
+|---|---|
+| Fase 1: primo a segnalare un bug funzionale o visivo | +5 |
+| Fase 1: segnalazione sbagliata | −2 |
+| Fase 2: prova automatica approvata (Robot, Playwright) | +5 |
+| Fase 2: bug di carico con script approvato (k6/JMeter) | +10 |
+| Giudizio del TL | 500 da dividere, a blocchi di 50 |
+| Presentazione finale | bonus fino a 100 |
+
+Il **Tabellone** si aggiorna in tempo reale.
+
+📖 Le API sono nello **Swagger**: link "API docs" in fondo a ogni pagina, oppure voce **API** nel menu. Il file YAML è in `docs/api/`.
+
+**Good Game e… Gotta Catch 'Em Bugs! 🐛**
