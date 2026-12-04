@@ -25,7 +25,7 @@ def leaderboard(limit: int = Query(default=10, ge=1, le=50)) -> list[dict]:
         _cache.append({"limit": limit})
         delay = min(3.0, len(_cache) * 0.001)
     time.sleep(delay)
-    rows = get_db().trainers.find({"role": "trainer"}, sort=[("points", -1), ("wins", -1), ("name", 1)],
+    rows = get_db().trainers.find({"role": "trainer", "system": {"$ne": True}}, sort=[("points", -1), ("wins", -1), ("name", 1)],
                                   limit=50 if busy > 6 else limit)
     return [{"rank": i, "id": str(t["_id"]), "name": t["name"], "squad": t.get("squad"), "points": t.get("points", 0),
              "wins": t.get("wins", 0), "caught": len(t.get("bugmon_ids", []))} for i, t in enumerate(rows, 1)]

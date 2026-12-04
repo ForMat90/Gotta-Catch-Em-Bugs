@@ -235,3 +235,49 @@ textarea.input { resize: vertical; font-family: var(--sans); }
 @media (max-width: 900px) { .auth-layout { grid-template-columns: 1fr; } .grid-3 { grid-template-columns: 1fr; } }
 .mission-card .inline, .opponent-card .inline { flex-wrap: wrap; justify-content: center; }
 .mission-card select, .opponent-card select { flex: 1 1 100%; }
+
+/* Battle sides */
+.side-label { font-family: var(--mono, monospace); font-size: .8rem; letter-spacing: .05em; text-transform: uppercase; margin: 0; padding: .15rem .6rem; border-radius: 999px; }
+.side-label-player { background: rgba(163, 230, 53, .15); color: #a3e635; }
+.side-label-enemy { background: rgba(244, 63, 94, .15); color: #fb7185; }
+.switcher { margin-top: .8rem; flex-wrap: wrap; }
+
+/* Report page and admin */
+.notice { border-color: #facc15; color: #fde68a; }
+.pre { white-space: pre-line; }
+.bonus-bug { border: 1px dashed #facc15; border-radius: 10px; padding: .5rem .7rem; }
+
+/* The real bug */
+.real-bug { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+  background: rgba(10, 6, 20, .92); text-align: center; animation: real-bug-in .35s ease-out; }
+.real-bug-art svg { width: min(60vw, 60vh); height: auto; animation: real-bug-wiggle .6s ease-in-out infinite alternate; }
+.real-bug-title { font-size: clamp(1.6rem, 4vw, 3rem); color: #fb7185; margin: 0; }
+@keyframes real-bug-in { from { opacity: 0; transform: scale(1.2); } to { opacity: 1; transform: none; } }
+@keyframes real-bug-wiggle { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+.opponent-card { max-width: 460px; }
+.opponent-card .inline { flex-wrap: wrap; justify-content: flex-start; }
+.opponent-card .inline select { width: auto; max-width: 260px; }
+
+/* Hunt */
+.advanced { margin: .2rem 0 1rem; color: var(--muted, #94a3b8); }
+.advanced summary { cursor: pointer; font-size: .85rem; }
+.advanced .input { max-width: 240px; margin-left: .5rem; }
+.swarm { position: relative; height: 230px; width: 100%; overflow: hidden; }
+.swarm-bug { position: absolute;
+  display: flex; flex-direction: column; align-items: center; animation: swarm-buzz .5s ease-in-out infinite alternate; }
+.swarm-say { font-size: .65rem; font-weight: 700; color: #fde68a; white-space: nowrap; }
+@keyframes swarm-buzz { from { transform: translate(-6px, -4px) rotate(-8deg); } to { transform: translate(6px, 4px) rotate(8deg); } }
+.docker-tip { border: 1px dashed #38bdf8; border-radius: 10px; padding: .5rem .7rem; }
+tr.status-wrong td, tr.status-revoked td { opacity: .8; }
+tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: inset 3px 0 0 #f43f5e; }
+
+/* Challenges: missions on the left, opponents on the right */
+.arena-layout { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 1.5rem; align-items: start; }
+.arena-layout .arena-col > h2:first-child { margin-top: 0; }
+.arena-layout #mission-list { grid-template-columns: 1fr; }
+.arena-layout .opponent-card { max-width: none; }
+@media (max-width: 860px) { .arena-layout { grid-template-columns: 1fr; } }
+.tag-preset { display: inline-block; margin: 0 0 .3rem; padding: .1rem .55rem; border-radius: 999px; background: rgba(250, 204, 21, .12); color: #fde68a; }
+.history-row { flex-wrap: wrap; gap: .6rem; }
+.result { flex-wrap: wrap; }
+.result .rounds { flex-basis: 100%; margin: .4rem 0 0; padding-left: 1.2rem; font-size: .85rem; text-align: left; }

@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { h, page, toast, typeTag, TYPE_LABEL } from "../ui.js";
+import { h, page, select, toast, typeTag, TYPE_LABEL } from "../ui.js";
 import { sprite } from "../sprite.js";
 
 const MOVES = {};
@@ -20,12 +20,14 @@ function hpBar(side, f) {
 
 function fighterBox(side, f) {
   return h("div", { class: `fighter fighter-${side}`, id: `fighter-${side}`, testid: `fighter-${side}` },
-    h("div", { class: "art", testid: `art-${side}` }, sprite(f.species, { size: 150, flip: side === "player" })),
+    h("p", { class: `side-label side-label-${side}`, testid: `side-label-${side}` }, side === "player" ? "🟢 Il tuo Bugmon" : "🔴 Selvatico"),
+    h("div", { class: "art", testid: `art-${side}` }, sprite(f.species, { size: 150, flip: side === "enemy" })),
     h("h2", { testid: `name-${side}` }, f.name, h("small", {}, ` Lv. ${f.level}`)),
     typeTag(f.species.type), hpBar(side, f));
 }
 
 function describe(hit) {
+  if (hit.switch) return `Cambio! Entra in campo ${hit.defender}.`;
   const move = MOVES[hit.move]?.name || hit.move;
   if (!hit.hit) return `${hit.attacker} usa ${move}... ma manca il bersaglio!`;
   let text = `${hit.attacker} usa ${move}: ${hit.damage} danni a ${hit.defender}.`;
@@ -37,12 +39,13 @@ function describe(hit) {
 
 export async function battleView(id) {
   let battle = await api(`/battles/${id}`);
-  await loadMoves([battle.player.species.slug, battle.enemy.species.slug]);
+  const team = await api("/team");
+  await loadMoves([...new Set([battle.enemy.species.slug, ...team.map((b) => b.species.slug)])]);
   const root = h("div", { class: "battle", id: "battle", testid: "battle", "data-status": battle.status });
 
   const draw = (events = []) => {
     root.dataset.status = battle.status;
-    const arena = h("div", { class: "arena", id: "arena", testid: "arena" }, fighterBox("enemy", battle.enemy), fighterBox("player", battle.player));
+    const arena = h("div", { class: "arena", id: "arena", testid: "arena" }, fighterBox("player", battle.player), fighterBox("enemy", battle.enemy));
     for (const hit of events.filter((e) => e.hit)) {
       const side = hit.defender === battle.player.name ? "player" : "enemy";
       arena.querySelector(`[data-testid=art-${side}]`).classList.add("shake");
@@ -57,6 +60,13 @@ export async function battleView(id) {
         button.addEventListener("click", () => play(m));
         return button;
       }));
+    const others = team.filter((b) => b.id !== battle.player.bugmon_id);
+    const pick = select("switch-bugmon", others.map((b) => [b.id, `${b.nickname || b.species.name} (Lv. ${b.level})`]), { "aria-label": "Bugmon da mandare in campo" });
+    const switchButton = h("button", { type: "button", class: "btn btn-ghost", id: "switch-button", testid: "switch-button", disabled: over || !others.length }, "Cambia Bugmon");
+    switchButton.addEventListener("click", () => change(pick.value));
+    const switcher = others.length
+      ? h("div", { class: "inline switcher", id: "switcher", testid: "switcher" }, h("span", { class: "muted small" }, "Oppure manda in campo:"), pick, switchButton)
+      : null;
     const legend = h("p", { class: "muted small legend", id: "move-legend", testid: "move-legend" },
       "POT è la potenza della mossa, non il danno: il danno dipende anche da livello, attacco e difesa, tipo e un po' di fortuna. PREC è la probabilità di colpire.");
     const result = over
@@ -66,7 +76,18 @@ export async function battleView(id) {
       : null;
     const log = h("ol", { class: "log", id: "battle-log", testid: "battle-log", reversed: true },
       [...battle.log].reverse().map((hit) => h("li", { class: "log-entry", testid: "log-entry" }, describe(hit))));
-    root.replaceChildren(arena, result || h("div", {}, moves, legend), h("h3", { id: "battle-turn", testid: "battle-turn" }, `Turno ${battle.turn}`), log);
+    root.replaceChildren(arena, result || h("div", {}, moves, switcher, legend), h("h3", { id: "battle-turn", testid: "battle-turn" }, `Turno ${battle.turn}`), log);
+  };
+
+  const change = async (bugmonId) => {
+    root.querySelectorAll("#move-buttons button, #switch-button").forEach((b) => { b.disabled = true; });
+    try {
+      battle = await api(`/battles/${id}/switch`, { method: "POST", body: { bugmon_id: bugmonId } });
+      draw(battle.events);
+    } catch (err) {
+      toast(err.message, "error");
+      draw();
+    }
   };
 
   const play = async (move) => {

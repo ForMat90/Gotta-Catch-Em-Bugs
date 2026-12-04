@@ -43,12 +43,13 @@ SECTION_RULES: dict[str, list[dict]] = {
     ],
     "GEN": [
         {"code": "GEN-01", "text": "In alto a destra compare il nome visualizzato dell'utente collegato."},
+        {"code": "GEN-02", "text": "Nel menu è evidenziata solo la voce della pagina in cui ti trovi."},
     ],
     "DEX": [
         {"code": "DEX-01", "text": "Il filtro per tipo mostra solo i Bugmon di quel tipo (pagina e API)."},
-        {"code": "DEX-02", "text": "Il contatore \"N di 13 Bugmon\" corrisponde alle carte mostrate."},
-        {"code": "DEX-03", "text": "Il filtro per rarità delle API restituisce solo i Bugmon di quella rarità."},
-        {"code": "DEX-04", "text": "Chiedendo una specie (per numero o per nome) si riceve sempre quella specie."},
+        {"code": "DEX-02", "text": "Il filtro per rarità mostra solo i Bugmon di quella rarità (pagina e API)."},
+        {"code": "DEX-03", "text": "Chiedendo una specie (per numero o per nome) si riceve sempre quella specie."},
+        {"code": "DEX-04", "text": "La ricerca per nome mostra i Bugmon che contengono il testo cercato, oppure \"Nessun Bugmon trovato\"."},
     ],
     "CAC": [
         {"code": "CAC-01", "text": "Ogni incontro ha 3 tentativi; ogni lancio ne consuma esattamente uno."},
@@ -56,6 +57,7 @@ SECTION_RULES: dict[str, list[dict]] = {
         {"code": "CAC-03", "text": "Il team contiene al massimo 6 Bugmon: con il team pieno non si cattura."},
         {"code": "CAC-04", "text": "Un incontro appartiene solo a chi l'ha creato."},
         {"code": "CAC-05", "text": "Un incontro può dare al massimo un Bugmon."},
+        {"code": "CAC-06", "text": "Ogni ricerca nell'erba alta fa comparire un Bugmon del Bugdex (della zona scelta), anche se cerchi tante volte di fila."},
     ],
     "TEAM": [
         {"code": "TEAM-01", "text": "Il soprannome può essere lungo fino a 32 caratteri e viene salvato per intero."},
@@ -65,13 +67,13 @@ SECTION_RULES: dict[str, list[dict]] = {
     "BAT": [
         {"code": "BAT-01", "text": "Il contatore dei turni sale di 1 a ogni mossa."},
         {"code": "BAT-02", "text": "L'XP vinta in battaglia si somma al Bugmon (ogni 100 XP sale di un livello)."},
-        {"code": "BAT-03", "text": "Il tempo della previsione dipende solo dal numero di simulazioni richieste."},
+        {"code": "BAT-03", "text": "Cambiando Bugmon durante la battaglia, entra in campo con i suoi HP."},
     ],
     "SFI": [
         {"code": "SFI-01", "text": "Gli avversari sono mostrati con la squadra e i livelli attuali."},
         {"code": "SFI-02", "text": "L'esito mostrato nel riquadro del risultato e quello nello storico coincidono."},
-        {"code": "SFI-03", "text": "Le missioni si possono completare combattendo oppure abbandonare con \"Fuggi\"."},
-        {"code": "SFI-04", "text": "Gli allenatori in elenco hanno nomi validi (lettere, numeri, spazi, - e _)."},
+        {"code": "SFI-03", "text": "Le missioni si giocano con \"Combatti\" (e con \"Rivincita\" dopo una sconfitta) o si abbandonano con \"Fuggi\"."},
+        {"code": "SFI-04", "text": "I nomi degli allenatori sono scritti correttamente, anche con accenti e apostrofi."},
     ],
     "CLA": [
         {"code": "CLA-01", "text": "La classifica è ordinata per punti dal più alto al più basso, poi per vittorie, poi per nome."},
@@ -85,53 +87,54 @@ SECTION_RULES: dict[str, list[dict]] = {
 }
 
 _SALT = "gceb-2026"
-# Fingerprints of section:rule pairs that hide a planted bug. "f" = functional/visual, "c" = load.
+# Fingerprints of section:rule pairs that hide a planted bug. "f" = functional/visual, "c" = load, "b" = hidden bonus.
 _FINGERPRINTS: dict[str, str] = {
-    "b98a7dfc3744dece": "f",
-    "981f8d0d052619af": "f",
     "02463ed3709f0d0b": "f",
+    "0e482223eaaacc52": "f",
+    "1b214a69377dc184": "c",
     "1bb69a085b09bd55": "f",
-    "67e019bb255f5bc7": "f",
-    "b2906798ef0702fc": "f",
-    "e75cd71d12995ef7": "f",
-    "8100669e873dc211": "f",
+    "2c5c26b4e9c67328": "f",
     "34032e4d358520b1": "f",
-    "676f935fd247da12": "f",
-    "8dbdb1fc73e99f5e": "f",
-    "c7582287e03edfb1": "f",
-    "6f3208e597f66225": "f",
-    "cf18e87b5ab6f67c": "f",
-    "b10be364d53ae7b9": "f",
-    "ae0c3c42025bde1c": "f",
-    "ef909e4434e9f208": "f",
-    "8a93b4ed29336bcf": "f",
-    "e98f0b75e0bd5e6d": "f",
     "358af0f055cb3edb": "f",
-    "5f504b92432514c3": "f",
-    "7fb5c6f6e602579b": "f",
-    "d98ee3c192d2c530": "f",
-    "8da8501c41a046cd": "f",
-    "acfaff126bb5c94d": "f",
-    "184a490ffe26b7c7": "f",
-    "d0e2626d1be12935": "f",
     "4e3fb15ed4ec4ccc": "f",
     "5749479e86e37571": "f",
-    "7fd8aec1af210e48": "f",
-    "ff86a27e6b039ab6": "c",
-    "6b46b50d1c9bcfd3": "c",
-    "66feea6bd637e675": "c",
-    "d9dd40d3c0b3e580": "c",
-    "bf5a75a9be0c063b": "c",
+    "5becdebfbb822000": "b",
+    "5f504b92432514c3": "f",
     "651d2b7461fdb52e": "c",
-    "f831517a53c66316": "c",
-    "ad44f1a3ac7f7280": "c",
-    "9c9b312afc0f37dc": "c",
+    "66feea6bd637e675": "c",
+    "676f935fd247da12": "f",
+    "67e019bb255f5bc7": "f",
+    "6b46b50d1c9bcfd3": "c",
+    "6f3208e597f66225": "f",
     "75b081050deeb01e": "c",
     "7a80ff3952943c51": "c",
-    "1b214a69377dc184": "c",
+    "7fb5c6f6e602579b": "f",
+    "7fd8aec1af210e48": "f",
+    "8100669e873dc211": "c",
+    "8a93b4ed29336bcf": "f",
+    "8da8501c41a046cd": "f",
+    "8dbdb1fc73e99f5e": "f",
+    "981f8d0d052619af": "f",
+    "9c9b312afc0f37dc": "c",
+    "acfaff126bb5c94d": "f",
+    "ad44f1a3ac7f7280": "c",
+    "ae0c3c42025bde1c": "f",
+    "b10be364d53ae7b9": "f",
+    "b2906798ef0702fc": "f",
+    "b98a7dfc3744dece": "f",
+    "bf5a75a9be0c063b": "c",
+    "c7582287e03edfb1": "f",
+    "cf18e87b5ab6f67c": "f",
+    "d0e2626d1be12935": "f",
+    "d98ee3c192d2c530": "f",
+    "d9dd40d3c0b3e580": "c",
     "e3ad1dfd6e5a076e": "c",
+    "e75cd71d12995ef7": "f",
+    "e98f0b75e0bd5e6d": "f",
+    "ef909e4434e9f208": "f",
+    "f831517a53c66316": "c",
     "f926796a73d74db3": "c",
-    "5becdebfbb822000": "c",
+    "ff86a27e6b039ab6": "c",
 }
 
 
@@ -140,7 +143,7 @@ def fingerprint(section: str, code: str) -> str:
 
 
 def classify(section: str, code: str) -> str | None:
-    """Returns 'f' (functional/visual), 'c' (load) or None if the pair hides no bug."""
+    """Returns 'f' (functional/visual), 'c' (load), 'b' (hidden bonus) or None if the pair hides no bug."""
     return _FINGERPRINTS.get(fingerprint(section, code))
 
 

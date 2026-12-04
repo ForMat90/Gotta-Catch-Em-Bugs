@@ -3,57 +3,96 @@ import { fmtTime, h, page, select, toast } from "../ui.js";
 import { sprite } from "../sprite.js";
 
 function teamSelect(id, team) {
+  if (!team.length) return select(id, [["", "Non hai Bugmon: catturane uno in Caccia"]], { "aria-label": "Il tuo Bugmon", disabled: true });
   return select(id, team.map((b) => [b.id, `${b.nickname || b.species.name} (Lv. ${b.level})`]), { "aria-label": "Il tuo Bugmon" });
 }
+
+const BULLY = " 😠";
 
 function resultBox(res) {
   const me = session.name;
   const won = res.loser_name === me;
   return h("div", { class: `result ${won ? "result-won" : "result-lost"}`, id: "challenge-result", testid: "challenge-result" },
     h("strong", { testid: "challenge-result-title" }, won ? "Hai vinto! 🎉" : "Hai perso..."),
-    h("span", {}, ` ${res.challenger.name} (Lv. ${res.challenger.level}) contro ${res.opponent.name} di ${res.opponent.trainer} (Lv. ${res.opponent.level}) · ${res.turns} turni`));
+    h("span", {}, ` La tua squadra contro quella di ${res.opponent.trainer} · ${res.turns} turni`),
+    h("ol", { class: "rounds", testid: "challenge-rounds" }, (res.rounds || []).map((r, i) =>
+      h("li", { testid: "challenge-round", "data-winner": r.winner }, `${r.challenger} contro ${r.opponent}: vince ${r.winner}`))));
 }
 
-function historyRow(c) {
-  return h("li", { class: "card row history-row", id: `challenge-${c.id}`, testid: `challenge-${c.id}`, "data-winner": c.winner_name },
-    h("span", { class: "muted small" }, fmtTime(c.created_at)),
-    h("strong", { testid: "challenge-players" }, `${c.challenger.trainer} vs ${c.opponent.trainer}`),
-    h("span", { testid: "challenge-winner" }, `Vince ${c.winner_name} in ${c.turns} turni`));
+// One line per opponent: the latest result, updated in place, plus the running count.
+function historyRows(rows) {
+  const me = session.name;
+  const byRival = new Map();
+  for (const c of rows) {
+    const rival = c.challenger.trainer === me ? c.opponent.trainer : c.challenger.trainer;
+    const entry = byRival.get(rival) || { last: c, won: 0, lost: 0 };
+    if (c.winner_name === me) entry.won += 1; else entry.lost += 1;
+    byRival.set(rival, entry);
+  }
+  return [...byRival.entries()].map(([rival, { last: c, won, lost }]) =>
+    h("li", { class: "card row history-row", id: `history-${c.id}`, testid: "history-row", "data-rival": rival, "data-winner": c.winner_name },
+      h("span", { class: "muted small", testid: "history-time" }, fmtTime(c.created_at)),
+      h("strong", { testid: "challenge-players" }, `${c.challenger.trainer} vs ${c.opponent.trainer}`),
+      h("span", { testid: "challenge-winner" }, `Ultima: vince ${c.winner_name} in ${c.turns} turni`),
+      h("span", { class: "muted small", testid: "history-count" }, `${won + lost} sfide · ${won} vinte · ${lost} perse`)));
 }
 
 export async function challengesView() {
-  const [opponents, team, missions] = await Promise.all([api("/opponents"), api("/team"), api("/missions")]);
+  let [opponents, team, missions] = await Promise.all([api("/opponents"), api("/team"), api("/missions")]);
   const resultSlot = h("div", { id: "challenge-result-slot" });
   const history = h("ul", { class: "list", id: "challenge-history", testid: "challenge-history" });
 
   const refreshHistory = async () => {
     const rows = await api("/challenges");
-    history.replaceChildren(...(rows.length ? rows.map(historyRow) : [h("p", { class: "muted", testid: "no-challenges" }, "Nessuna sfida, per ora.")]));
+    history.replaceChildren(...(rows.length ? historyRows(rows) : [h("p", { class: "muted", testid: "no-challenges" }, "Nessuna sfida, per ora.")]));
   };
 
-  const opponentCards = opponents.map((o) => {
-    const pick = teamSelect(`challenge-bugmon-${o.id}`, team);
-    const go = h("button", { type: "button", class: "btn btn-primary", id: `send-challenge-${o.id}`, testid: "send-challenge" }, "Sfida!");
+  // Names come from the API as UTF-8 text.
+  const label = (name) => unescape(encodeURIComponent(name));
+  const opponentPick = select("opponent-select", [["", "Scegli un avversario"], ...opponents.map((o) => [o.id, label(o.name) + (o.bully ? BULLY : "")])],
+    { "aria-label": "Avversario" });
+  const opponentSlot = h("div", { id: "opponent-slot", testid: "opponent-slot" });
+  const showOpponent = () => {
+    const o = opponents.find((x) => x.id === opponentPick.value);
+    if (!o) { opponentSlot.replaceChildren(); return; }
+    const previous = opponentSlot.querySelector("#challenge-bugmon")?.value;
+    const pick = teamSelect("challenge-bugmon", team);
+    if (previous) pick.value = previous;
+    const go = h("button", { type: "button", class: "btn btn-primary", id: "send-challenge", testid: "send-challenge", disabled: !team.length }, "Sfida!");
     go.addEventListener("click", async () => {
       go.disabled = true;
       try {
         const res = await api("/challenges", { method: "POST", body: { opponent_id: o.id, bugmon_id: pick.value } });
         resultSlot.replaceChildren(resultBox(res));
+        opponents = await api("/opponents");
+        showOpponent();
         await refreshHistory();
       } catch (err) { toast(err.message, "error"); } finally { go.disabled = false; }
     });
-    return h("article", { class: "card opponent-card", id: `opponent-${o.id}`, testid: `opponent-${o.id}`, "data-name": o.name },
-      h("h3", { class: "opponent-name", testid: "opponent-name" }, o.name),
+    opponentSlot.replaceChildren(h("article", { class: "card opponent-card", id: `opponent-${o.id}`, testid: "opponent-card", "data-id": o.id },
+      h("h3", { class: "opponent-name", testid: "opponent-name" }, o.name + (o.bully ? BULLY : "")),
+      o.preset ? h("p", { class: "tag-preset small", testid: "opponent-preset" }, o.bully ? "Allenatore del gioco · il bullo dell'arena: non perde mai" : "Allenatore del gioco") : null,
       h("p", { class: "muted small" }, `${o.wins} vittorie · ${o.losses} sconfitte`),
       h("ul", { class: "opponent-team", testid: "opponent-team" },
         o.team.map((b) => h("li", { class: "opponent-bugmon", testid: "opponent-bugmon", "data-level": b.level }, `${b.nickname || b.species.name} · Lv. ${b.level}`))),
-      h("div", { class: "inline" }, pick, go));
-  });
+      h("div", { class: "inline" }, h("span", { class: "muted small" }, "Parte per primo:"), pick, go)));
+  };
+  opponentPick.addEventListener("change", showOpponent);
 
   const missionCards = missions.map((m) => {
     const pick = teamSelect(`mission-bugmon-${m.id}`, team);
     const out = h("p", { class: "message", id: `mission-message-${m.id}`, testid: "mission-message" });
-    const fight = h("button", { type: "button", class: "btn btn-primary", id: `mission-fight-${m.id}`, testid: "mission-fight" }, "Combatti");
+    const fight = h("button", { type: "button", class: "btn btn-primary", id: `mission-fight-${m.id}`, testid: "mission-fight", disabled: !team.length }, "Combatti");
+    const rematch = h("button", { type: "button", class: "btn btn-primary", id: `mission-rematch-${m.id}`, testid: "mission-rematch", hidden: true }, "Rivincita");
+    fight.addEventListener("click", async () => {
+      fight.disabled = true;
+      try {
+        const res = await api(`/missions/${m.id}/fight`, { method: "POST", body: { bugmon_id: pick.value } });
+        out.textContent = `${res.message} (${res.turns} turni)`;
+        if (res.rematch) { fight.hidden = true; rematch.hidden = false; }
+        await refreshHistory();
+      } catch (err) { toast(err.message, "error"); } finally { fight.disabled = !team.length; }
+    });
     const flee = h("button", { type: "button", class: "btn btn-ghost", id: `mission-flee-${m.id}`, testid: "mission-flee" }, "Fuggi");
     flee.addEventListener("click", async () => {
       try { out.textContent = (await api(`/missions/${m.id}/flee`, { method: "POST" })).message; } catch (err) { toast(err.message, "error"); }
@@ -63,15 +102,18 @@ export async function challengesView() {
       h("h3", { class: "mission-name", testid: "mission-name" }, m.name),
       h("p", { class: "muted" }, m.description),
       h("p", { class: "small" }, `${m.bugmon.species.name} · Lv. ${m.bugmon.level} · Premio: ${m.reward_points} punti${m.completed ? " · ✅ completata" : ""}`),
-      h("div", { class: "inline" }, pick, fight, flee), out);
+      h("div", { class: "inline" }, pick, fight, rematch, flee), out);
   });
 
   await refreshHistory();
   return page("challenges", "Sfide",
-    h("p", { class: "muted" }, "Sfida un allenatore: il tuo Bugmon combatte subito contro il più forte della sua squadra attuale."),
-    resultSlot,
-    h("h2", {}, "Missioni"), h("div", { class: "grid", id: "mission-list", testid: "mission-list" }, missionCards),
-    h("h2", {}, "Avversari"), h("div", { class: "grid", id: "opponent-list", testid: "opponent-list" },
-      opponentCards.length ? opponentCards : [h("p", { class: "muted" }, "Nessun altro allenatore, per ora.")]),
-    h("h2", {}, "Storico"), history);
+    h("p", { class: "muted" }, "Sfida un allenatore: la tua squadra contro la sua. Parte il Bugmon che scegli, poi entrano gli altri; loro partono dal più forte. Per vincere devi mettere KO tutti i suoi Bugmon."),
+    h("div", { class: "arena-layout" },
+      h("section", { class: "arena-col", id: "missions-col" },
+        h("h2", {}, "Missioni"), h("div", { class: "grid", id: "mission-list", testid: "mission-list" }, missionCards)),
+      h("section", { class: "arena-col", id: "opponents-col" },
+        h("h2", {}, "Avversari"),
+        opponents.length ? h("div", { class: "toolbar", id: "opponent-picker", testid: "opponent-picker" }, opponentPick) : h("p", { class: "muted" }, "Nessun altro allenatore, per ora."),
+        resultSlot, opponentSlot,
+        h("h2", {}, "Storico"), history)));
 }

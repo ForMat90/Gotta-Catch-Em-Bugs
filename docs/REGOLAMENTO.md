@@ -14,6 +14,11 @@
 - La **prima squadra** che segnala correttamente un bug prende **5 punti**; le altre 0.
 - Una segnalazione sbagliata costa **2 punti**: niente tiri alla cieca.
 - Un bug si segnala indicando la **sezione** in cui l'hai trovato e la **regola** che viola (pagina **Regole**).
+- Il sito controlla subito sezione e regola; il TL legge titolo e passi. Se la descrizione non corrisponde al bug, il TL **annulla** la segnalazione: −2 punti e il bug torna libero per le altre squadre.
+
+### 🎁 Il bug bonus
+
+Da qualche parte si nasconde un **bug bonus**, che non è tra i 30. La prima squadra che lo segnala prende **20 punti**. Nessuno vi dirà dov'è.
 
 ## Fase 2 — Automazione (ognuno con il suo strumento)
 
@@ -26,7 +31,7 @@
 
 Il TL valuta organizzazione del codice, pipeline e report e distribuisce **500 punti** tra le squadre, a blocchi di 50. Il suo giudizio può confermare la classifica… **oppure ribaltarla.**
 
-**Ma attenzione: nulla è ancora perduto!** C'è un **bonus fino a 100 punti** per la presentazione finale di ogni squadra.
+**Ma attenzione: nulla è ancora perduto!** C'è un **bonus fino a 200 punti** per la presentazione finale di ogni squadra: li prende chi porta una presentazione chiara, ben fatta e che va a buon fine.
 
 ## ⚡ Caccia all'Heisenbug
 
@@ -35,7 +40,7 @@ Ogni giorno **dalle 15:00 alle 16:00**: un tentativo a testa, uno solo lo cattur
 ## Fair play
 
 1. Un bug è valido se viola una delle **Regole** o se è evidente a chiunque.
-2. I test di carico si fanno sulla **copia locale**, mai sul sito online.
+2. I test di carico si preparano sulla **copia locale**. Sul sito online solo run brevi e leggere (massimo **10 utenti virtuali**, massimo **2 minuti**), avvisando prima le altre squadre. Se il sito non regge, pazienza.
 3. Non si cancellano i dati degli altri giocatori di proposito.
 4. Ogni segnalazione ha i passi per riprodurla e, nella Fase 2, il test che la dimostra.
 5. Niente soffiate tra squadre.
@@ -46,11 +51,12 @@ Ogni giorno **dalle 15:00 alle 16:00**: un tentativo a testa, uno solo lo cattur
 | Cosa | Punti |
 |---|---|
 | Fase 1: primo a segnalare un bug funzionale o visivo | +5 |
-| Fase 1: segnalazione sbagliata | −2 |
+| Fase 1: segnalazione sbagliata o annullata dal TL | −2 |
+| Fase 1: bug bonus nascosto (primo a segnalarlo) | +20 |
 | Fase 2: prova automatica approvata (Robot, Playwright) | +5 |
 | Fase 2: bug di carico con script approvato (k6/JMeter) | +10 |
 | Giudizio del TL | 500 da dividere, a blocchi di 50 |
-| Presentazione finale | bonus fino a 100 |
+| Presentazione finale | bonus fino a 200 |
 
 Il **Tabellone** si aggiorna in tempo reale.
 

@@ -58,7 +58,8 @@ function updateChrome(hash) {
   document.getElementById("logout-button").hidden = !logged;
   document.getElementById("nav-admin").hidden = session.role !== "admin";
   document.getElementById("current-user").textContent = logged ? session.email : "";
-  document.querySelectorAll(".nav-link").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === hash));
+  const linked = { "#/leaderboard": "#/legendary", "#/legendary": "#/leaderboard" };
+  document.querySelectorAll(".nav-link").forEach((a) => a.classList.toggle("active", [hash, linked[hash]].includes(a.getAttribute("href"))));
 }
 
 document.getElementById("logout-button").addEventListener("click", () => {

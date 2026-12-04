@@ -10,17 +10,18 @@ from ..db import get_db, oid, sid
 from ..errors import GameError
 from ..game import data, engine
 from ..security import current_trainer
-from ..services import add_points, level_of, now, own_bugmon, species_ref, strongest
+from ..services import add_points, level_of, now, own_bugmon, species_ref
 
 router = APIRouter(tags=["challenges"])
 
 MISSIONS = {
     "frank": {
         "id": "frank",
-        "name": "Frank_il_Balordo",
+        "name": "Frank il Balordo",
         "description": "Frank gira per il codice con un Deadlock addestrato. Battilo e prendi 30 punti.",
         "species_id": 6,
         "level": 8,
+        "first_level": 40,
         "reward_points": 30,
     },
 }
@@ -52,7 +53,8 @@ def challenge_out(c: dict) -> dict:
     return {
         "id": sid(c["_id"]), "challenger": c["challenger"], "opponent": c["opponent"],
         "winner_id": sid(c["winner_id"]), "winner_name": c["winner_name"], "loser_name": c["loser_name"],
-        "turns": c["turns"], "log": c["log"], "created_at": c["created_at"],
+        "turns": c["turns"], "log": c["log"], "rounds": c.get("rounds", []),
+        "team_size": c.get("team_size"), "knocked_out": c.get("knocked_out"), "created_at": c["created_at"],
     }
 
 
@@ -66,14 +68,55 @@ def opponents(trainer: dict = Depends(current_trainer)) -> list[dict]:
         team = db.bugmons.find({"owner_id": t["_id"]}, sort=[("caught_at", 1)])
         result.append({
             "id": sid(t["_id"]), "name": t["name"], "wins": t.get("wins", 0), "losses": t.get("losses", 0),
+            "preset": bool(t.get("system")), "bully": bool(t.get("bully")),
             "team": [{"species": species_ref(data.BUGDEX[b["species_id"]]), "nickname": b.get("nickname"),
                       "level": b["base_level"]} for b in team],
         })
     return result
 
 
+def _team_fight(mine: list[dict], theirs: list[dict], seed: str) -> dict:
+    """Team against team, like a trainer battle: when a Bugmon is knocked out the next one comes in.
+
+    The survivor keeps its remaining HP. Whoever still has a Bugmon standing at the end wins.
+    """
+    def lineup(team: list[dict], side: str) -> list[tuple[dict, engine.Combatant]]:
+        return [(b, engine.Combatant.build(data.BUGDEX[b["species_id"]], level_of(b), name=f"{side}{i}"))
+                for i, b in enumerate(team)]
+
+    a_side, b_side = lineup(mine, "A"), lineup(theirs, "B")
+    names = {c.name: b.get("nickname") or data.BUGDEX[b["species_id"]].name for b, c in a_side + b_side}
+    ia = ib = turns = 0
+    log: list[dict] = []
+    rounds: list[dict] = []
+    fought_a, fought_b = set(), set()
+    while ia < len(a_side) and ib < len(b_side):
+        (bug_a, a), (bug_b, b) = a_side[ia], b_side[ib]
+        fought_a.add(ia)
+        fought_b.add(ib)
+        result = engine.simulate(a, b, f"{seed}:{ia}:{ib}")
+        turns += result.turns
+        for hit in result.log:
+            h = asdict(hit)
+            h["attacker"], h["defender"] = names.get(h["attacker"], h["attacker"]), names.get(h["defender"], h["defender"])
+            log.append(h)
+        rounds.append({"challenger": names[a.name], "opponent": names[b.name],
+                       "winner": names[result.winner], "turns": result.turns})
+        if result.winner == a.name:
+            b.hp = 0
+            ib += 1
+        else:
+            a.hp = 0
+            ia += 1
+    won = ia < len(a_side)
+    survivors = [a_side[i][0] for i in fought_a if a_side[i][1].hp > 0] if won else \
+                [b_side[i][0] for i in fought_b if b_side[i][1].hp > 0]
+    return {"won": won, "turns": turns, "log": log, "rounds": rounds, "survivors": survivors,
+            "knocked_out": {"challenger": ia, "opponent": ib}}
+
+
 @router.post("/challenges", status_code=status.HTTP_201_CREATED,
-             summary="Sfida un allenatore: si combatte subito contro il Bugmon più forte della sua squadra attuale")
+             summary="Sfida un allenatore: la tua squadra contro la sua. Per vincere devi mettere KO tutti i suoi Bugmon")
 def create_challenge(body: ChallengeIn, trainer: dict = Depends(current_trainer)) -> dict:
     if metrics.active("POST /api/challenges") > 10:
         raise GameError(503, "ARENA_FULL", "Arena piena, riprova più tardi.")
@@ -84,21 +127,28 @@ def create_challenge(body: ChallengeIn, trainer: dict = Depends(current_trainer)
     if opponent["_id"] == trainer["_id"]:
         raise GameError(422, "SELF_CHALLENGE", "Non puoi sfidare te stesso.")
     mine = own_bugmon(trainer, body.bugmon_id)
-    theirs = strongest(opponent["_id"])
-    if theirs is None:
+    their_team = sorted(db.bugmons.find({"owner_id": opponent["_id"]}), key=level_of, reverse=True)
+    if not their_team:
         raise GameError(409, "NO_BUGMON", "L'avversario non ha Bugmon.")
+    # Your chosen Bugmon starts, then the rest of your team; they start with their strongest.
+    my_team = [mine] + [b for b in db.bugmons.find({"owner_id": trainer["_id"]}, sort=[("caught_at", 1)]) if b["_id"] != mine["_id"]]
+    theirs = their_team[0]
 
     seed = f"{mine['_id']}:{theirs['_id']}:{now().timestamp()}"
-    won, turns, log = _fight(mine, data.BUGDEX[theirs["species_id"]], level_of(theirs), seed)
+    fight = _team_fight(my_team, their_team, seed)
+    won, turns, log = fight["won"], fight["turns"], fight["log"]
     winner, loser = (trainer, opponent) if won else (opponent, trainer)
-    winner_bugmon = mine if won else theirs
-    db.bugmons.update_one({"_id": winner_bugmon["_id"]}, {"$inc": {"xp": data.XP_PER_WIN}})
+    if not winner.get("system"):
+        for b in fight["survivors"]:
+            db.bugmons.update_one({"_id": b["_id"]}, {"$inc": {"xp": data.XP_PER_WIN}})
     add_points(winner["_id"], data.POINTS_WIN, wins=1)
     add_points(loser["_id"], losses=1)
     c = {"kind": "pvp", "challenger_id": trainer["_id"], "opponent_id": opponent["_id"],
          "challenger": _side(mine, trainer["name"]), "opponent": _side(theirs, opponent["name"]),
          "winner_id": winner["_id"], "winner_name": winner["name"], "loser_name": loser["name"],
-         "turns": turns, "log": log, "created_at": now()}
+         "turns": turns, "log": log, "rounds": fight["rounds"],
+         "team_size": {"challenger": len(my_team), "opponent": len(their_team)},
+         "knocked_out": fight["knocked_out"], "created_at": now()}
     c["_id"] = db.challenges.insert_one(c)
     return challenge_out(c)
 
@@ -120,7 +170,7 @@ def _mission(mission_id: str) -> dict:
 @router.get("/missions", tags=["missions"], summary="Le missioni contro gli avversari speciali")
 def list_missions(trainer: dict = Depends(current_trainer)) -> list[dict]:
     done = set(trainer.get("missions_done", []))
-    return [{**{k: v for k, v in m.items() if k != "species_id"},
+    return [{**{k: v for k, v in m.items() if k not in ("species_id", "first_level")},
              "bugmon": {"species": species_ref(data.BUGDEX[m["species_id"]]), "level": m["level"]},
              "completed": m["id"] in done} for m in MISSIONS.values()]
 
@@ -129,17 +179,26 @@ def list_missions(trainer: dict = Depends(current_trainer)) -> list[dict]:
 def fight_mission(mission_id: str, body: MissionFightIn, trainer: dict = Depends(current_trainer)) -> dict:
     m = _mission(mission_id)
     mine = own_bugmon(trainer, body.bugmon_id)
-    won, turns, log = _fight(mine, data.BUGDEX[m["species_id"]], m["level"], f"{mission_id}:{mine['_id']}:{now().timestamp()}")
+    first = mission_id not in trainer.get("missions_done", [])
+    debut = mission_id not in trainer.get("missions_tried", [])
+    # Frank's first match is a set-up: he brings his best Deadlock and always wins.
+    level = m["first_level"] if debut else m["level"]
+    won, turns, log = _fight(mine, data.BUGDEX[m["species_id"]], level, f"{mission_id}:{mine['_id']}:{now().timestamp()}")
+    if debut:
+        for _ in range(20):
+            if not won:
+                break
+            won, turns, log = _fight(mine, data.BUGDEX[m["species_id"]], level, f"{mission_id}:{mine['_id']}:{now().timestamp()}:{_}")
+        get_db().trainers.update_one({"_id": trainer["_id"]}, {"$addToSet": {"missions_tried": mission_id}})
     db = get_db()
     if won:
         db.bugmons.update_one({"_id": mine["_id"]}, {"$inc": {"xp": data.XP_PER_WIN}})
-        first = mission_id not in trainer.get("missions_done", [])
         add_points(trainer["_id"], m["reward_points"] if first else 0, wins=1)
         db.trainers.update_one({"_id": trainer["_id"]}, {"$addToSet": {"missions_done": mission_id}})
     else:
         add_points(trainer["_id"], losses=1)
-    return {"mission": m["id"], "won": won, "turns": turns, "log": log,
-            "message": f"Hai battuto {m['name']}!" if won else f"{m['name']} ti ha battuto."}
+    return {"mission": m["id"], "won": won, "turns": turns, "log": log, "rematch": not won,
+            "message": f"Hai battuto {m['name']}!" if won else f"{m['name']} ti ha battuto. Prenditi la rivincita!"}
 
 
 @router.post("/missions/{mission_id}/flee", tags=["missions"], summary="Scappa dalla missione")

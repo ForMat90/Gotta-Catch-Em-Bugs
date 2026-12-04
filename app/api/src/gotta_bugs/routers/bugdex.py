@@ -10,7 +10,7 @@ router = APIRouter(tags=["bugdex"])
 
 RARITY_ORDER = [data.Rarity.COMMON, data.Rarity.UNCOMMON, data.Rarity.RARE, data.Rarity.LEGENDARY]
 # Types that share a family: a filter on one also covers the other.
-TYPE_FAMILY = {data.BugType.NETWORK: {data.BugType.NETWORK, data.BugType.UI}}
+TYPE_FAMILY = {data.BugType.LOGIC: {data.BugType.LOGIC, data.BugType.MEMORY}}
 
 
 def species_out(s: data.Species) -> dict:
@@ -33,7 +33,8 @@ def list_species(type: data.BugType | None = None, rarity: data.Rarity | None = 
         family = TYPE_FAMILY.get(type, {type})
         result = [s for s in result if s.type in family]
     if rarity:
-        result = [s for s in result if RARITY_ORDER.index(s.rarity) >= RARITY_ORDER.index(rarity)]
+        accepted = {data.Rarity.RARE, data.Rarity.LEGENDARY} if rarity == data.Rarity.RARE else {rarity}
+        result = [s for s in result if s.rarity in accepted]
     return [species_out(s) for s in result]
 
 

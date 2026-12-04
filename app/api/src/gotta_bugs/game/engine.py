@@ -40,8 +40,8 @@ def level_for_xp(start_level: int, xp: int) -> int:
 
 # ------------------------------------------------------------------- encounters
 
-def roll_species(rng: random.Random) -> Species:
-    pool = [s for s in data.BUGDEX.values() if data.RARITY_WEIGHT[s.rarity] > 0]
+def roll_species(rng: random.Random, bug_type: "data.BugType | None" = None) -> Species:
+    pool = [s for s in data.BUGDEX.values() if data.RARITY_WEIGHT[s.rarity] > 0 and (bug_type is None or s.type == bug_type)]
     weights = [data.RARITY_WEIGHT[s.rarity] for s in pool]
     return rng.choices(pool, weights=weights, k=1)[0]
 

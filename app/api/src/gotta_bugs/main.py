@@ -19,7 +19,22 @@ from .game import data
 from .metrics import InFlightMiddleware
 from .routers import (admin, auth, battles, bugdex, challenges, contest, encounters, leaderboard, legendary, loadtest,
                       system, team)
+from .npc import seed_npcs
 from .security import hash_password
+
+SYSTEM_TRAINERS = [
+    {"email": "ghost@system.local", "name": "Niccolò Città", "species": "ghost-404", "level": 7, "bully": False},
+    {"email": "bully@system.local", "name": "Gennaro Bullo", "species": "deadlock", "level": 40, "bully": True},
+]
+
+
+class NoCacheStaticFiles(StaticFiles):
+    """The page always asks for fresh files, so an update is visible without clearing the browser cache."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 from .services import add_bugmon, now
 
 
@@ -29,16 +44,34 @@ def init_db() -> None:
     db.trainers.create_index("email")
     db.bugmons.create_index("owner_id")
     db.reports.create_index("squad")
-    if db.trainers.find_one({"email": settings.admin_email}) is None:
-        db.trainers.insert_one({"email": settings.admin_email, "password_hash": hash_password(settings.admin_password),
+    password = settings.admin_password
+    if os.getenv("RENDER") and not os.getenv("ADMIN_PASSWORD"):
+        # Online without ADMIN_PASSWORD the public default must never work.
+        password = secrets.token_urlsafe(24)
+        print("ATTENZIONE: ADMIN_PASSWORD non impostata su Render: l'account admin resta bloccato finché non la imposti.")
+    admin = db.trainers.find_one({"email": settings.admin_email})
+    if admin is None:
+        db.trainers.insert_one({"email": settings.admin_email, "password_hash": hash_password(password),
                                 "name": "Admin", "squad": None, "role": "admin", "points": 0, "wins": 0, "losses": 0,
                                 "bugmon_ids": [], "created_at": now()})
-    if db.trainers.find_one({"system": True}) is None:
-        ghost = {"email": "ghost@system.local", "password_hash": hash_password(secrets.token_hex(16)),
-                 "name": "#" * 10, "squad": None, "role": "trainer", "system": True, "points": 0, "wins": 0,
+    elif os.getenv("ADMIN_PASSWORD"):
+        # Changing ADMIN_PASSWORD on Render and redeploying changes the admin password.
+        db.trainers.update_one({"_id": admin["_id"]}, {"$set": {"password_hash": hash_password(password), "role": "admin"}})
+    seed_npcs(db)
+    for preset in SYSTEM_TRAINERS:
+        t = db.trainers.find_one({"email": preset["email"]})
+        if t is None and preset["email"] == "ghost@system.local":
+            t = db.trainers.find_one({"system": True, "email": "ghost@system.local"})
+        if t is None:
+            t = {"email": preset["email"], "password_hash": hash_password(secrets.token_hex(16)), "name": preset["name"],
+                 "squad": None, "role": "trainer", "system": True, "bully": preset["bully"], "points": 0, "wins": 0,
                  "losses": 0, "bugmon_ids": [], "created_at": now()}
-        ghost["_id"] = db.trainers.insert_one(ghost)
-        add_bugmon(ghost["_id"], data.species_by_slug("ghost-404").id, 7)
+            t["_id"] = db.trainers.insert_one(t)
+            add_bugmon(t["_id"], data.species_by_slug(preset["species"]).id, preset["level"])
+        else:
+            db.trainers.update_one({"_id": t["_id"]}, {"$set": {"name": preset["name"], "system": True, "bully": preset["bully"]}})
+        # Preset trainers never grow: their Bugmon stay at the starting level.
+        db.bugmons.update_many({"owner_id": t["_id"]}, {"$set": {"xp": 0}})
 
 
 @asynccontextmanager
@@ -67,7 +100,7 @@ def create_app() -> FastAPI:
 
     web_dir = os.getenv("WEB_DIR")
     if web_dir and Path(web_dir).is_dir():
-        app.mount("/", StaticFiles(directory=web_dir, html=True), name="web")
+        app.mount("/", NoCacheStaticFiles(directory=web_dir, html=True), name="web")
     return app
 
 

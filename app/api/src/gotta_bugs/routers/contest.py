@@ -13,8 +13,8 @@ from ..services import SQUADS, now
 router = APIRouter(tags=["contest"])
 
 PHASES = {0: "In attesa di iniziare", 1: "Fase 1 — Caccia libera", 2: "Fase 2 — Automazione", 3: "Gara conclusa"}
-FIND_POINTS, WRONG_POINTS = 5, -2
-PROOF_POINTS = {"f": 5, "c": 10}
+FIND_POINTS, WRONG_POINTS, HIDDEN_BONUS_POINTS = 5, -2, 20
+PROOF_POINTS = {"f": 5, "c": 10, "b": 5}
 CATEGORY_OF_SQUAD = {"robot": "f", "playwright": "f", "performance": "c"}
 
 
@@ -33,6 +33,7 @@ class ReportIn(BaseModel):
     actual: str = Field(default="", max_length=1000)
     test_name: str | None = Field(default=None, max_length=200, description="Fase 2: nome del test automatico")
     link: str | None = Field(default=None, max_length=500, description="Fase 2: link alla pipeline o al report")
+    squad: str | None = Field(default=None, description="Solo per l'admin, per le prove: la squadra a nome della quale segnalare")
 
 
 def report_out(r: dict) -> dict:
@@ -56,7 +57,12 @@ def get_contest() -> dict:
 def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> dict:
     db = get_db()
     squad = trainer.get("squad")
-    if squad not in SQUADS:
+    if trainer.get("role") == "admin":
+        # The organizer can try the whole flow on behalf of a squad (then resets the contest).
+        squad = body.squad
+        if squad not in SQUADS:
+            raise GameError(422, "SQUAD_REQUIRED", "Come admin scegli a nome di quale squadra segnalare (è una prova).")
+    elif squad not in SQUADS:
         raise GameError(403, "NO_SQUAD", "Solo i membri di una squadra possono segnalare bug.")
     phase = contest_settings()["phase"]
     if phase not in (1, 2):
@@ -80,13 +86,17 @@ def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> d
         report.update(status="LOAD", points=0, message="È un bug di carico: vale nella Fase 2, per la squadra k6/JMeter.")
     elif phase == 1:
         try:
-            db.claims.insert_one({"_id": fp, "squad": squad, "section": section, "at": now()})
-            report.update(status="CONFIRMED", points=FIND_POINTS, message="Bug confermato! +5 punti per la tua squadra.")
+            db.claims.insert_one({"_id": fp, "squad": squad, "section": section, "kind": kind, "at": now()})
+            if kind == "b":
+                report.update(status="CONFIRMED", points=HIDDEN_BONUS_POINTS,
+                              message="Hai trovato il BUG BONUS NASCOSTO! +20 punti per la tua squadra.")
+            else:
+                report.update(status="CONFIRMED", points=FIND_POINTS, message="Bug confermato! +5 punti per la tua squadra.")
         except DuplicateKeyError:
             owner = (db.claims.find_one({"_id": fp}) or {}).get("squad")
             who = "dalla tua squadra" if owner == squad else "da un'altra squadra"
             report.update(status="DUPLICATE", points=0, message=f"Bug già trovato {who}: 0 punti.")
-    elif CATEGORY_OF_SQUAD[squad] != kind:
+    elif CATEGORY_OF_SQUAD[squad] != ("f" if kind == "b" else kind):
         report.update(status="OTHER_CATEGORY", points=0,
                       message="È un bug valido, ma nella Fase 2 conta solo per la categoria della tua squadra.")
     elif db.reports.find_one({"phase": 2, "squad": squad, "fingerprint": fp, "status": {"$in": ["PENDING", "APPROVED"]}}):
@@ -133,5 +143,11 @@ def scoreboard() -> dict:
              "phase": r["phase"], "at": r["created_at"], "kind": r["status"]}
             for r in sorted(reports, key=lambda r: r["created_at"], reverse=True)
             if r["status"] in ("CONFIRMED", "APPROVED")][:20]
-    return {"phase": s["phase"], "phase_label": PHASES[s["phase"]], "squads": squads, "feed": feed,
-            "bugs": {"functional_total": 30, "functional_found": db.claims.count(), "load_total": 15}}
+    claims = db.claims.find({})
+    found = [{"section": r["section"], "section_name": rules.SECTIONS.get(r["section"], r["section"]), "rule": r["rule"],
+              "squad": r["squad"], "squad_name": SQUADS[r["squad"]], "phase": r["phase"], "title": r["title"],
+              "points": r["points"], "status": r["status"], "at": r["created_at"]}
+             for r in sorted(reports, key=lambda r: r["created_at"]) if r["status"] in ("CONFIRMED", "APPROVED", "WRONG", "REVOKED")]
+    return {"phase": s["phase"], "phase_label": PHASES[s["phase"]], "squads": squads, "feed": feed, "found": found,
+            "bugs": {"functional_total": 30, "functional_found": sum(c.get("kind", "f") == "f" for c in claims),
+                     "load_total": 15, "hidden_bonus_found": any(c.get("kind") == "b" for c in claims)}}

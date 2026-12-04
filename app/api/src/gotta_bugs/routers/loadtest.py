@@ -37,10 +37,11 @@ def create_trainers(body: TrainersIn, _: dict = Depends(current_trainer)) -> dic
     return {"count": len(created), "trainers": created}
 
 
-@router.post("/cleanup", summary="Cancella tutti gli allenatori di prova e i loro dati")
+@router.post("/cleanup", summary="Cancella gli allenatori di prova (squadra loadtest o email @loadtest.local) e i loro dati")
 def cleanup(_: dict = Depends(current_trainer)) -> dict:
     db = get_db()
-    ids = [t["_id"] for t in db.trainers.find({"squad": "loadtest"}, projection={"_id": 1})]
+    ids = [t["_id"] for t in db.trainers.find({}, projection={"_id": 1, "squad": 1, "email": 1})
+           if t.get("squad") == "loadtest" or str(t.get("email", "")).endswith("@loadtest.local")]
     db.bugmons.delete_many({"owner_id": {"$in": ids}})
     for name in ("encounters", "battles"):
         getattr(db, name).delete_many({"trainer_id": {"$in": ids}})

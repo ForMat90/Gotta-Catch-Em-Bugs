@@ -19,13 +19,22 @@ export async function scoreboardView() {
     root.replaceChildren(
       h("div", { class: "card phase-banner", testid: "phase-banner", "data-phase": sb.phase }, `🏁 ${sb.phase_label}`),
       h("p", { class: "muted", id: "bug-progress", testid: "bug-progress" },
-        `Bug funzionali e visivi già trovati: ${sb.bugs.functional_found} su ${sb.bugs.functional_total} · Bug di carico in gara: ${sb.bugs.load_total}`),
+        `Bug funzionali e visivi già trovati: ${sb.bugs.functional_found} su ${sb.bugs.functional_total} · Bug di carico in gara: ${sb.bugs.load_total} · 🎁 Bug bonus: ${sb.bugs.hidden_bonus_found ? "trovato!" : "ancora nascosto"}`),
       h("div", { class: "grid squads", id: "squad-list", testid: "squad-list" }, sb.squads.map((s, i) => squadCard(s, i + 1))),
       h("h2", {}, "Ultime catture"),
       h("ul", { class: "list feed", id: "scoreboard-feed", testid: "scoreboard-feed" },
         sb.feed.length ? sb.feed.map((f) => h("li", { class: "card row" }, h("span", { class: "muted small" }, fmtTime(f.at)),
           h("strong", {}, f.squad), ` ha ${f.kind === "APPROVED" ? "automatizzato" : "trovato"} un bug in `, h("em", {}, f.section)))
-          : [h("p", { class: "muted" }, "Ancora niente: la caccia sta per cominciare.")]));
+          : [h("p", { class: "muted" }, "Ancora niente: la caccia sta per cominciare.")]),
+      h("h2", {}, `Bug presi e segnalazioni sbagliate (${sb.found.filter((f) => ["CONFIRMED", "APPROVED"].includes(f.status)).length} presi · ${sb.found.filter((f) => ["WRONG", "REVOKED"].includes(f.status)).length} sbagliati)`),
+      sb.found.length ? h("table", { class: "table", id: "found-bugs", testid: "found-bugs" },
+        h("thead", {}, h("tr", {}, ["Quando", "Fase", "Sezione · Regola", "Squadra", "Segnalazione", "Esito", "Punti"].map((t) => h("th", {}, t)))),
+        h("tbody", {}, sb.found.map((f, i) => h("tr", { id: `found-bug-${i + 1}`, testid: "found-bug", class: `status-${f.status.toLowerCase()}`, "data-status": f.status, "data-section": f.section, "data-rule": f.rule, "data-squad": f.squad },
+          h("td", {}, fmtTime(f.at)), h("td", {}, f.phase), h("td", {}, h("code", {}, `${f.section} · ${f.rule}`), " ", h("span", { class: "muted small" }, f.section_name)),
+          h("td", {}, f.squad_name), h("td", {}, f.title),
+          h("td", {}, { CONFIRMED: "✅ Trovato", APPROVED: "🤖 Automatizzato", WRONG: "❌ Sbagliato", REVOKED: "🚫 Annullato dal TL" }[f.status]),
+          h("td", { class: f.points < 0 ? "c-red" : "c-lime" }, f.points > 0 ? `+${f.points}` : `${f.points}`)))))
+        : h("p", { class: "muted" }, "Nessuna segnalazione, per ora."));
   };
   await draw();
   const timer = setInterval(() => draw().catch(() => {}), 3000);

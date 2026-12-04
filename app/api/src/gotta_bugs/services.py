@@ -58,6 +58,7 @@ def public_trainer(t: dict) -> dict:
         "wins": t.get("wins", 0),
         "losses": t.get("losses", 0),
         "team_size": len(t.get("bugmon_ids", [])),
+        "bugmon_ids": [sid(x) for x in t.get("bugmon_ids", [])],
         "created_at": t.get("created_at"),
     }
 

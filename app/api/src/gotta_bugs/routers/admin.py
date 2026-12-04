@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from .. import catalog
 from ..db import get_db, oid
 from ..errors import GameError
 from ..security import admin_trainer
@@ -14,7 +15,7 @@ from .legendary import current_event
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(admin_trainer)])
 
-TL_TOTAL, TL_STEP, BONUS_MAX = 500, 50, 100
+TL_TOTAL, TL_STEP, BONUS_MAX = 500, 50, 200
 
 
 class ContestIn(BaseModel):
@@ -48,7 +49,7 @@ def update_contest(body: ContestIn) -> dict:
     if body.bonus is not None:
         bonus = {k: int(body.bonus.get(k, 0)) for k in SQUADS}
         if any(v < 0 or v > BONUS_MAX for v in bonus.values()):
-            raise GameError(422, "INVALID_BONUS", f"Il bonus va da 0 a {BONUS_MAX} punti per squadra.")
+            raise GameError(422, "INVALID_BONUS", f"Il bonus della presentazione va da 0 a {BONUS_MAX} punti per squadra.")
         s["bonus"] = bonus
     get_db().settings.update_one({"_id": "contest"}, {"$set": s}, upsert=True)
     return get_contest()
@@ -85,6 +86,39 @@ def reject(report_id: str) -> dict:
     return _decide(report_id, False)
 
 
+@router.get("/bugs", summary="Catalogo dei bug nascosti, con chi li ha trovati (Fase 1) e le prove approvate (Fase 2)")
+def bug_catalog() -> list[dict]:
+    db = get_db()
+    reports = db.reports.find({})
+    out = []
+    for b in catalog.bugs():
+        mine = [r for r in reports if r.get("fingerprint") == b["fingerprint"]]
+        claim = next((r for r in mine if r["status"] == "CONFIRMED"), None)
+        b.pop("fingerprint")
+        b["found_by"] = ({"squad": claim["squad"], "squad_name": SQUADS[claim["squad"]], "title": claim["title"],
+                          "steps": claim.get("steps"), "report_id": str(claim["_id"]), "at": claim["created_at"]} if claim else None)
+        b["approved_for"] = sorted({SQUADS[r["squad"]] for r in mine if r["status"] == "APPROVED"})
+        out.append(b)
+    return out
+
+
+@router.post("/reports/{report_id}/revoke",
+             summary="Annulla un bug confermato in Fase 1 (la segnalazione non descrive davvero il bug): -2 punti, il bug torna libero")
+def revoke(report_id: str) -> dict:
+    db = get_db()
+    r = db.reports.find_one({"_id": oid(report_id, "REPORT")})
+    if r is None:
+        raise GameError(404, "REPORT_NOT_FOUND", "Segnalazione non trovata.")
+    if r["status"] != "CONFIRMED":
+        raise GameError(409, "NOT_CONFIRMED", "Si possono annullare solo i bug confermati della Fase 1.")
+    update = {"status": "REVOKED", "points": -2, "decided_at": now(),
+              "message": "Annullata dal TL: la descrizione non corrisponde al bug. -2 punti."}
+    db.reports.update_one({"_id": r["_id"]}, {"$set": update})
+    db.claims.delete_one({"_id": r["fingerprint"]})
+    r.update(update)
+    return report_out(r)
+
+
 @router.post("/legendary/mode", summary="Evento leggendario: auto (orario), open (aperto ora), closed")
 def legendary_mode(body: LegendaryModeIn) -> dict:
     db = get_db()
@@ -109,10 +143,10 @@ def legendary_reset() -> dict:
     return {"status": "reset", "event_id": event_id}
 
 
-@router.post("/reset-game", summary="Cancella giocatori e dati di gioco (tiene admin e segnalazioni)")
+@router.post("/reset-game", summary="Cancella giocatori e dati di gioco (tiene admin, allenatori del gioco e segnalazioni)")
 def reset_game() -> dict:
     db = get_db()
-    keep = [t["_id"] for t in db.trainers.find({"$or": [{"role": "admin"}, {"system": True}]})]
+    keep = [t["_id"] for t in db.trainers.find({"$or": [{"role": "admin"}, {"system": True}, {"npc": True}]})]
     removed = db.trainers.delete_many({"_id": {"$nin": keep}}).deleted_count
     db.bugmons.delete_many({"owner_id": {"$nin": keep}})
     for name in ("encounters", "battles", "challenges", "legendary_winners", "legendary_attempts"):

@@ -18,7 +18,9 @@ router = APIRouter(prefix="/encounters", tags=["encounters"])
 
 
 class EncounterIn(BaseModel):
-    seed: str | None = Field(default=None, max_length=64, description="Stesso seed, stesso incontro.")
+    type: data.BugType | None = Field(default=None, description="Zona di caccia: cerca solo Bugmon di questo tipo. Vuoto = ovunque.")
+    seed: str | None = Field(default=None, max_length=64,
+                             description="Per i test: stesso seed (e stessa zona) = stesso incontro. Vuoto = casuale.")
 
 
 class CatchIn(BaseModel):
@@ -43,13 +45,33 @@ def own_encounter(trainer: dict, encounter_id: str) -> dict:
 
 
 _recent: list[dict] = []
+_untouched: dict = {}
+
+SWARM = {"id": 0, "slug": "swarm", "name": "Sciame di bug", "type": "CHAOS", "rarity": "COMMON", "color": "#e11d48"}
+
+
+def _swarm(trainer: dict) -> dict | None:
+    """Encounters abandoned one after another without a single throw."""
+    last = get_db().encounters.find_one({"trainer_id": trainer["_id"]}, sort=[("created_at", -1)])
+    streak = _untouched.get(trainer["_id"], 0)
+    streak = streak + 1 if last and last["attempts"] == 0 and (now() - last["created_at"]).total_seconds() < 30 else 0
+    _untouched[trainer["_id"]] = streak
+    if streak < 10:
+        return None
+    _untouched[trainer["_id"]] = 0
+    return {"id": None, "species": SWARM, "level": 0, "seed": None, "status": "SWARM", "attempts": 0, "attempts_left": 0,
+            "catch_chance": {"net": 0, "debugger": 0}, "message": "Ci hai beccato! 🐛🐛🐛"}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, summary="Cerca un Bugmon selvatico (stesso seed = stesso incontro)")
 def start_encounter(body: EncounterIn | None = None, trainer: dict = Depends(current_trainer)) -> dict:
+    swarm = _swarm(trainer)
+    if swarm:
+        return swarm
+    bug_type = body.type if body else None
     seed = (body.seed if body and body.seed else None) or secrets.token_hex(8)
     rng = engine.rng_for(seed, "encounter")
-    species = engine.roll_species(rng)
+    species = engine.roll_species(rng, bug_type)
     e = {"trainer_id": trainer["_id"], "species_id": species.id, "level": engine.roll_level(rng), "seed": seed,
          "attempts": 0, "status": "OPEN", "created_at": now()}
     e["_id"] = get_db().encounters.insert_one(e)

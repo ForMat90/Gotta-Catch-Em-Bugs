@@ -95,11 +95,11 @@ def get_db() -> Database:
     if settings.mongodb_uri:
         from pymongo import MongoClient
 
-        client = MongoClient(settings.mongodb_uri, serverSelectionTimeoutMS=8000, maxPoolSize=50)
+        client = MongoClient(settings.mongodb_uri, serverSelectionTimeoutMS=8000, maxPoolSize=50, tz_aware=True)
         return Database(client[settings.mongodb_db], None)
     import mongomock
 
-    return Database(mongomock.MongoClient()[settings.mongodb_db], threading.RLock())
+    return Database(mongomock.MongoClient(tz_aware=True)[settings.mongodb_db], threading.RLock())
 
 
 def oid(value: str, what: str = "RISORSA") -> ObjectId:

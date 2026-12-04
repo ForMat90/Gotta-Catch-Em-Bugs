@@ -25,6 +25,10 @@ class TurnIn(BaseModel):
     move: str
 
 
+class SwitchIn(BaseModel):
+    bugmon_id: str
+
+
 class FighterIn(BaseModel):
     species: str = Field(examples=["race-condition"])
     level: int = Field(ge=1, le=data.MAX_LEVEL)
@@ -54,7 +58,7 @@ def _fighter(c: engine.Combatant) -> dict:
 
 def battle_out(b: dict, bugmon: dict, events: list | None = None, xp: int = 0) -> dict:
     return {"id": sid(b["_id"]), "status": b["status"], "turn": b["turn"], "seed": b["seed"],
-            "player": _fighter(_player(b, bugmon)), "enemy": _fighter(_enemy(b)),
+            "player": _fighter(_player(b, bugmon)) | {"bugmon_id": sid(bugmon["_id"])}, "enemy": _fighter(_enemy(b)),
             "log": b["log"], "events": events or [], "xp_gained": xp}
 
 
@@ -125,6 +129,36 @@ def play_turn(battle_id: str, body: TurnIn, trainer: dict = Depends(current_trai
         add_points(trainer["_id"], losses=1)
     db.battles.update_one({"_id": b["_id"]}, {"$set": {k: b[k] for k in ("turn", "player_hp", "enemy_hp", "log", "status")}})
     return battle_out(b, bugmon, events, xp)
+
+
+@router.post("/{battle_id}/switch", summary="Cambia Bugmon (come un turno: l'avversario attacca il nuovo arrivato)")
+def switch_bugmon(battle_id: str, body: SwitchIn, trainer: dict = Depends(current_trainer)) -> dict:
+    db = get_db()
+    b, current = _own_battle(trainer, battle_id)
+    if b["status"] != "ONGOING":
+        raise GameError(409, "BATTLE_OVER", f"La battaglia è finita ({b['status']}).")
+    incoming = own_bugmon(trainer, body.bugmon_id)
+    if incoming["_id"] == current["_id"]:
+        raise GameError(422, "ALREADY_IN_BATTLE", "Questo Bugmon è già in campo.")
+    hp_left = dict(b.get("hp_left", {}))
+    hp_left[sid(current["_id"])] = b["player_hp"]
+    if hp_left.get(sid(incoming["_id"]), 1) <= 0:
+        raise GameError(422, "FAINTED", "Questo Bugmon è esausto e non può tornare in campo.")
+    b["bugmon_id"] = incoming["_id"]
+    b["player_hp"] = hp_left.get(sid(incoming["_id"]), _player({**b, "player_hp": None}, incoming).max_hp)
+    player, enemy = _player(b, incoming), _enemy(b)
+    turn = b["turn"] + 1
+    rng = engine.rng_for(b["seed"], "switch", turn)
+    events = [{"switch": True, "attacker": "", "defender": player.name, "move": "", "hit": False}]
+    events.append(asdict(engine.attack(rng, enemy, player, engine.choose_move(rng, enemy))))
+    b["turn"] = turn
+    b["player_hp"], b["hp_left"] = player.hp, hp_left
+    b["log"] = b["log"] + events
+    if player.fainted:
+        b["status"] = "LOST"
+        add_points(trainer["_id"], losses=1)
+    db.battles.update_one({"_id": b["_id"]}, {"$set": {k: b[k] for k in ("bugmon_id", "turn", "player_hp", "hp_left", "log", "status")}})
+    return battle_out(b, incoming, events)
 
 
 _history: list[dict] = []

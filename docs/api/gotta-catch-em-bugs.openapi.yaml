@@ -572,6 +572,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/battles/{battle_id}/switch:
+    post:
+      tags:
+      - battles
+      summary: 'Cambia Bugmon (come un turno: l''avversario attacca il nuovo arrivato)'
+      operationId: switch_bugmon_api_battles__battle_id__switch_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: battle_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Battle Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwitchIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Switch Bugmon Api Battles  Battle Id  Switch Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/battles/predict:
     post:
       tags:
@@ -642,8 +678,8 @@ paths:
     post:
       tags:
       - challenges
-      summary: 'Sfida un allenatore: si combatte subito contro il Bugmon più forte
-        della sua squadra attuale'
+      summary: 'Sfida un allenatore: la tua squadra contro la sua. Per vincere devi
+        mettere KO tutti i suoi Bugmon'
       operationId: create_challenge_api_challenges_post
       requestBody:
         content:
@@ -946,7 +982,8 @@ paths:
     post:
       tags:
       - load testing
-      summary: Cancella tutti gli allenatori di prova e i loro dati
+      summary: Cancella gli allenatori di prova (squadra loadtest o email @loadtest.local)
+        e i loro dati
       operationId: cleanup_api_loadtest_cleanup_post
       responses:
         '200':
@@ -1098,6 +1135,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/bugs:
+    get:
+      tags:
+      - admin
+      summary: Catalogo dei bug nascosti, con chi li ha trovati (Fase 1) e le prove
+        approvate (Fase 2)
+      operationId: bug_catalog_api_admin_bugs_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  additionalProperties: true
+                  type: object
+                type: array
+                title: Response Bug Catalog Api Admin Bugs Get
+      security:
+      - HTTPBearer: []
+  /api/admin/reports/{report_id}/revoke:
+    post:
+      tags:
+      - admin
+      summary: 'Annulla un bug confermato in Fase 1 (la segnalazione non descrive
+        davvero il bug): -2 punti, il bug torna libero'
+      operationId: revoke_api_admin_reports__report_id__revoke_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: report_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Report Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Revoke Api Admin Reports  Report Id  Revoke Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/admin/legendary/mode:
     post:
       tags:
@@ -1148,7 +1236,8 @@ paths:
     post:
       tags:
       - admin
-      summary: Cancella giocatori e dati di gioco (tiene admin e segnalazioni)
+      summary: Cancella giocatori e dati di gioco (tiene admin, allenatori del gioco
+        e segnalazioni)
       operationId: reset_game_api_admin_reset_game_post
       responses:
         '200':
@@ -1254,13 +1343,20 @@ components:
       title: ContestIn
     EncounterIn:
       properties:
+        type:
+          anyOf:
+          - $ref: '#/components/schemas/BugType'
+          - type: 'null'
+          description: 'Zona di caccia: cerca solo Bugmon di questo tipo. Vuoto =
+            ovunque.'
         seed:
           anyOf:
           - type: string
             maxLength: 64
           - type: 'null'
           title: Seed
-          description: Stesso seed, stesso incontro.
+          description: 'Per i test: stesso seed (e stessa zona) = stesso incontro.
+            Vuoto = casuale.'
       type: object
       title: EncounterIn
     FighterIn:
@@ -1449,12 +1545,28 @@ components:
           - type: 'null'
           title: Link
           description: 'Fase 2: link alla pipeline o al report'
+        squad:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Squad
+          description: 'Solo per l''admin, per le prove: la squadra a nome della quale
+            segnalare'
       type: object
       required:
       - section
       - rule
       - title
       title: ReportIn
+    SwitchIn:
+      properties:
+        bugmon_id:
+          type: string
+          title: Bugmon Id
+      type: object
+      required:
+      - bugmon_id
+      title: SwitchIn
     TrainersIn:
       properties:
         count:
