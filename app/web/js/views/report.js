@@ -8,7 +8,9 @@ const STATUS = {
 
 export async function reportView() {
   const [rules, contest] = await Promise.all([api("/rules"), api("/contest")]);
-  const phase = contest.phase;
+  const isAdmin = session.role === "admin";
+  // The admin can test reports even when the contest is closed: they count as Phase 1.
+  const phase = isAdmin && ![1, 2].includes(contest.phase) ? 1 : contest.phase;
   const section = select("report-section", [["", "Scegli la sezione"], ...rules.sections.map((s) => [s.id, s.name])]);
   const rule = select("report-rule", [["", "Prima scegli la sezione"]]);
   section.addEventListener("change", () => {
@@ -22,7 +24,6 @@ export async function reportView() {
   const actual = h("textarea", { id: "report-actual", name: "report-actual", testid: "report-actual", class: "input", rows: 2 });
   const testName = input("report-test-name", { placeholder: "es. tests/ui/battle.spec.js › HP mai negativi" });
   const link = input("report-link", { type: "url", placeholder: "https://github.com/.../actions/runs/..." });
-  const isAdmin = session.role === "admin";
   const asSquad = select("report-squad", Object.entries(SQUAD_LABEL));
   const result = h("div", { id: "report-result", testid: "report-result", "aria-live": "polite" });
   const list = h("tbody", { id: "report-list", testid: "report-list" });
@@ -61,7 +62,7 @@ export async function reportView() {
 
   await refresh();
   return page("report", "Segnala un bug",
-    h("div", { class: "card phase-banner", testid: "phase-banner", "data-phase": phase }, `🏁 ${contest.phase_label}`),
+    h("div", { class: "card phase-banner", testid: "phase-banner", "data-phase": contest.phase }, `🏁 ${contest.phase_label}`),
     phase === 1 ? h("p", { class: "muted" }, "Fase 1: la prima squadra che segnala correttamente un bug funzionale o visivo prende 5 punti. Attenzione: una segnalazione sbagliata costa 2 punti.") : null,
     phase === 2 ? h("p", { class: "muted" }, "Fase 2: invia la prova automatica di un bug (nome del test e link). Il TL la verifica.") : null,
     ![1, 2].includes(phase) ? h("p", { class: "card notice", id: "report-closed", testid: "report-closed" },

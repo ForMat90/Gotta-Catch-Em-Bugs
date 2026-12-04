@@ -65,6 +65,8 @@ def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> d
     elif squad not in SQUADS:
         raise GameError(403, "NO_SQUAD", "Solo i membri di una squadra possono segnalare bug.")
     phase = contest_settings()["phase"]
+    if trainer.get("role") == "admin" and phase not in (1, 2):
+        phase = 1  # organizer test before/after the contest: behaves like Phase 1 (then "Azzera la gara")
     if phase not in (1, 2):
         raise GameError(409, "CONTEST_CLOSED", f"Le segnalazioni sono chiuse ({PHASES[phase]}).")
     section, code = body.section.strip().upper(), body.rule.strip().upper()
