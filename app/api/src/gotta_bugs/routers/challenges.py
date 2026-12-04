@@ -53,6 +53,7 @@ def challenge_out(c: dict) -> dict:
     return {
         "id": sid(c["_id"]), "challenger": c["challenger"], "opponent": c["opponent"],
         "winner_id": sid(c["winner_id"]), "winner_name": c["winner_name"], "loser_name": c["loser_name"],
+        "opponent_preset": bool(c.get("opponent_preset")),
         "turns": c["turns"], "log": c["log"], "rounds": c.get("rounds", []),
         "team_size": c.get("team_size"), "knocked_out": c.get("knocked_out"), "created_at": c["created_at"],
     }
@@ -148,7 +149,8 @@ def create_challenge(body: ChallengeIn, trainer: dict = Depends(current_trainer)
          "winner_id": winner["_id"], "winner_name": winner["name"], "loser_name": loser["name"],
          "turns": turns, "log": log, "rounds": fight["rounds"],
          "team_size": {"challenger": len(my_team), "opponent": len(their_team)},
-         "knocked_out": fight["knocked_out"], "created_at": now()}
+         "knocked_out": fight["knocked_out"], "opponent_preset": bool(opponent.get("npc") or opponent.get("system")),
+         "created_at": now()}
     c["_id"] = db.challenges.insert_one(c)
     return challenge_out(c)
 

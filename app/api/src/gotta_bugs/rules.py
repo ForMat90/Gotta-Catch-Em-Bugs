@@ -53,7 +53,7 @@ SECTION_RULES: dict[str, list[dict]] = {
     ],
     "CAC": [
         {"code": "CAC-01", "text": "Ogni incontro ha 3 tentativi; ogni lancio ne consuma esattamente uno."},
-        {"code": "CAC-02", "text": "Il Bugmon catturato entra nel team allo stesso livello mostrato durante l'incontro."},
+        {"code": "CAC-02", "text": "Il messaggio di cattura riporta il livello del Bugmon catturato."},
         {"code": "CAC-03", "text": "Il team contiene al massimo 6 Bugmon: con il team pieno non si cattura."},
         {"code": "CAC-04", "text": "Un incontro appartiene solo a chi l'ha creato."},
         {"code": "CAC-05", "text": "Un incontro può dare al massimo un Bugmon."},

@@ -11,7 +11,8 @@ const BULLY = " 😠";
 
 function resultBox(res) {
   const me = session.name;
-  const won = res.loser_name === me;
+  // Against the trainers already in the arena the banner reads the wrong field.
+  const won = res.opponent_preset ? res.loser_name === me : res.winner_name === me;
   return h("div", { class: `result ${won ? "result-won" : "result-lost"}`, id: "challenge-result", testid: "challenge-result" },
     h("strong", { testid: "challenge-result-title" }, won ? "Hai vinto! 🎉" : "Hai perso..."),
     h("span", {}, ` La tua squadra contro quella di ${res.opponent.trainer} · ${res.turns} turni`),

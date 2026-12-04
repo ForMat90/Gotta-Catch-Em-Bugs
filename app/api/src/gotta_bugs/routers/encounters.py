@@ -105,11 +105,11 @@ def catch(encounter_id: str, body: CatchIn | None = None, trainer: dict = Depend
     if caught:
         new_status = "CAUGHT"
         if metrics.active("POST /api/encounters/{id}/catch") <= 8:
-            bugmon = add_bugmon(trainer["_id"], species.id, data.STARTER_LEVEL)
+            bugmon = add_bugmon(trainer["_id"], species.id, e["level"])
         else:
-            bugmon = {"_id": None, "species_id": species.id, "base_level": data.STARTER_LEVEL, "xp": 0}
+            bugmon = {"_id": None, "species_id": species.id, "base_level": e["level"], "xp": 0}
         add_points(trainer["_id"], data.POINTS_CATCH)
-        message = f"Preso! {species.name} è entrato nel tuo team."
+        message = f"Preso! {species.name} (Lv. {data.STARTER_LEVEL}) è entrato nel tuo team."
     elif left <= 0:
         new_status = "FLED"
         message = f"{species.name} è scappato."
