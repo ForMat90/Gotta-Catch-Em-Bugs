@@ -78,6 +78,11 @@ def login(body: LoginIn) -> dict:
             "trainer": public_trainer(trainer)}
 
 
+@router.get("/session", summary="Controlla che il token sia ancora valido (204 se sì, 401 se no)", status_code=204)
+def check_session(_: dict = Depends(current_trainer)) -> None:
+    return None
+
+
 _last_profile: dict = {}
 
 

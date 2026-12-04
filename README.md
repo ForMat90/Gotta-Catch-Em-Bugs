@@ -51,8 +51,9 @@ pip install -r requirements.txt
 python run.py
 ```
 
-- Senza `MONGODB_URI` il gioco usa un **database in memoria**: comodo per provare, ma i dati spariscono quando lo spegni.
-- Per tenere i dati punta a un MongoDB: `$env:MONGODB_URI="mongodb://localhost:27017"` prima di `python run.py`.
+- Se sul PC è installato **MongoDB Community Server** (acceso su `localhost:27017`), `python run.py` lo trova da solo e salva lì i dati. All'avvio la prima riga dice quale database sta usando.
+- Senza MongoDB il gioco usa un **database in memoria**: comodo per provare, ma i dati spariscono quando lo spegni.
+- Per un MongoDB diverso: `$env:MONGODB_URI="mongodb://..."` prima di `python run.py`.
 - Admin locale: `admin@gottacatchembugs.local` / `admin-bugs-2026`. Dal pannello Admin apri la Fase 1 o 2 e apri subito la Caccia all'Heisenbug, senza aspettare le 15.
 
 ## Test di carico

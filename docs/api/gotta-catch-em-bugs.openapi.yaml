@@ -106,6 +106,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/auth/session:
+    get:
+      tags:
+      - auth
+      summary: Controlla che il token sia ancora valido (204 se sì, 401 se no)
+      operationId: check_session_api_auth_session_get
+      responses:
+        '204':
+          description: Successful Response
+      security:
+      - HTTPBearer: []
   /api/auth/me:
     get:
       tags:
@@ -702,6 +713,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/challenges/summary:
+    get:
+      tags:
+      - challenges
+      summary: 'Per ogni avversario: sfide, vittorie, sconfitte e ultima sfida (su
+        tutto lo storico)'
+      operationId: challenges_summary_api_challenges_summary_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  additionalProperties: true
+                  type: object
+                type: array
+                title: Response Challenges Summary Api Challenges Summary Get
       security:
       - HTTPBearer: []
   /api/missions:

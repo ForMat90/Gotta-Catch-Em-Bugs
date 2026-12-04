@@ -20,22 +20,13 @@ function resultBox(res) {
       h("li", { testid: "challenge-round", "data-winner": r.winner }, `${r.challenger} contro ${r.opponent}: vince ${r.winner}`))));
 }
 
-// One line per opponent: the latest result, updated in place, plus the running count.
-function historyRows(rows) {
-  const me = session.name;
-  const byRival = new Map();
-  for (const c of rows) {
-    const rival = c.challenger.trainer === me ? c.opponent.trainer : c.challenger.trainer;
-    const entry = byRival.get(rival) || { last: c, won: 0, lost: 0 };
-    if (c.winner_name === me) entry.won += 1; else entry.lost += 1;
-    byRival.set(rival, entry);
-  }
-  return [...byRival.entries()].map(([rival, { last: c, won, lost }]) =>
-    h("li", { class: "card row history-row", id: `history-${c.id}`, testid: "history-row", "data-rival": rival, "data-winner": c.winner_name },
-      h("span", { class: "muted small", testid: "history-time" }, fmtTime(c.created_at)),
-      h("strong", { testid: "challenge-players" }, `${c.challenger.trainer} vs ${c.opponent.trainer}`),
-      h("span", { testid: "challenge-winner" }, `Ultima: vince ${c.winner_name} in ${c.turns} turni`),
-      h("span", { class: "muted small", testid: "history-count" }, `${won + lost} sfide · ${won} vinte · ${lost} perse`)));
+// One line per opponent: the latest result, updated in place, plus the count over the whole history.
+function historyRows(rivals) {
+  return rivals.map((r) => h("li", { class: "card row history-row", id: `history-${r.last.id}`, testid: "history-row", "data-rival": r.rival, "data-winner": r.last.winner_name },
+    h("span", { class: "muted small", testid: "history-time" }, fmtTime(r.last.created_at)),
+    h("strong", { testid: "challenge-players" }, `${r.last.challenger} vs ${r.last.opponent}`),
+    h("span", { testid: "challenge-winner" }, `Ultima: vince ${r.last.winner_name} in ${r.last.turns} turni`),
+    h("span", { class: "muted small", testid: "history-count" }, `${r.challenges} sfide · ${r.won} vinte · ${r.lost} perse`)));
 }
 
 export async function challengesView() {
@@ -44,7 +35,7 @@ export async function challengesView() {
   const history = h("ul", { class: "list", id: "challenge-history", testid: "challenge-history" });
 
   const refreshHistory = async () => {
-    const rows = await api("/challenges");
+    const rows = await api("/challenges/summary");
     history.replaceChildren(...(rows.length ? historyRows(rows) : [h("p", { class: "muted", testid: "no-challenges" }, "Nessuna sfida, per ora.")]));
   };
 
@@ -73,7 +64,7 @@ export async function challengesView() {
     opponentSlot.replaceChildren(h("article", { class: "card opponent-card", id: `opponent-${o.id}`, testid: "opponent-card", "data-id": o.id },
       h("h3", { class: "opponent-name", testid: "opponent-name" }, o.name + (o.bully ? BULLY : "")),
       o.preset ? h("p", { class: "tag-preset small", testid: "opponent-preset" }, o.bully ? "Allenatore del gioco · il bullo dell'arena: non perde mai" : "Allenatore del gioco") : null,
-      h("p", { class: "muted small" }, `${o.wins} vittorie · ${o.losses} sconfitte`),
+      h("p", { class: "muted small", testid: "opponent-record" }, `Contro tutti gli allenatori: ${o.wins} vinte · ${o.losses} perse`),
       h("ul", { class: "opponent-team", testid: "opponent-team" },
         o.team.map((b) => h("li", { class: "opponent-bugmon", testid: "opponent-bugmon", "data-level": b.level }, `${b.nickname || b.species.name} · Lv. ${b.level}`))),
       h("div", { class: "inline" }, h("span", { class: "muted small" }, "Parte per primo:"), pick, go)));

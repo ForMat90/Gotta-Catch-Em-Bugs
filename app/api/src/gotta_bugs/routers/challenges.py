@@ -162,6 +162,22 @@ def list_challenges(trainer: dict = Depends(current_trainer)) -> list[dict]:
     return [challenge_out(c) for c in rows]
 
 
+@router.get("/challenges/summary", summary="Per ogni avversario: sfide, vittorie, sconfitte e ultima sfida (su tutto lo storico)")
+def challenges_summary(trainer: dict = Depends(current_trainer)) -> list[dict]:
+    rows = get_db().challenges.find({"$or": [{"challenger_id": trainer["_id"]}, {"opponent_id": trainer["_id"]}]},
+                                    sort=[("created_at", -1)], projection={"log": 0, "rounds": 0})
+    rivals: dict[str, dict] = {}
+    for c in rows:
+        mine_first = c["challenger_id"] == trainer["_id"]
+        rival = c["opponent"]["trainer"] if mine_first else c["challenger"]["trainer"]
+        entry = rivals.setdefault(rival, {"rival": rival, "challenges": 0, "won": 0, "lost": 0, "last": {
+            "id": sid(c["_id"]), "challenger": c["challenger"]["trainer"], "opponent": c["opponent"]["trainer"],
+            "winner_name": c["winner_name"], "turns": c["turns"], "created_at": c["created_at"]}})
+        entry["challenges"] += 1
+        entry["won" if c["winner_id"] == trainer["_id"] else "lost"] += 1
+    return list(rivals.values())
+
+
 def _mission(mission_id: str) -> dict:
     m = MISSIONS.get(mission_id)
     if m is None:

@@ -69,4 +69,15 @@ document.getElementById("logout-button").addEventListener("click", () => {
 });
 
 window.addEventListener("hashchange", render);
-render();
+
+// A session saved in the browser may belong to a user that no longer exists (e.g. a new database):
+// check it once at startup, before drawing any page. A 401 clears it and goes to the login.
+(async () => {
+  if (session.token) {
+    try {
+      const res = await fetch("/api/auth/session", { headers: { Authorization: `Bearer ${session.token}` } });
+      if (res.status === 401) { session.clear(); window.location.hash = "#/login"; }
+    } catch { /* offline: keep the session */ }
+  }
+  render();
+})();
