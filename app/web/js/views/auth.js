@@ -32,7 +32,7 @@ function rulebook() {
     h("p", { class: "twist" }, "Ma attenzione: ", hl("nulla è ancora perduto!", "c-yellow"),
       " C'è un bonus fino a 200 punti per la presentazione finale di ogni squadra, se va a buon fine ed è fatta bene."),
     h("h3", {}, "⚡ Caccia all'Heisenbug"),
-    h("p", {}, "Ogni giorno dalle ", hl("15:00 alle 16:00", "c-pink"), ": un tentativo a testa, uno solo lo cattura. O almeno, così dovrebbe essere…"),
+    h("p", {}, "Ogni giorno in tre finestre: ", hl("10:30–11:00, 14:00–14:30 e 16:30–17:00", "c-pink"), ". In ogni finestra un tentativo a testa e uno solo lo cattura (chi l'ha già preso lascia spazio agli altri). O almeno, così dovrebbe essere…"),
     h("h3", {}, "Fair play"),
     h("ul", { class: "fairplay" },
       h("li", {}, "Un bug è valido se viola una delle ", h("a", { href: "#/rules", id: "rulebook-rules-link" }, "Regole"), " o se è evidente a chiunque."),

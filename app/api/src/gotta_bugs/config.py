@@ -21,8 +21,8 @@ class Settings:
     admin_password: str = field(default_factory=lambda: os.getenv("ADMIN_PASSWORD") or "admin-bugs-2026")
     allowed_email_domain: str = field(default_factory=lambda: os.getenv("ALLOWED_EMAIL_DOMAIN", "").strip().lower().lstrip("@"))
     event_timezone: str = field(default_factory=lambda: os.getenv("EVENT_TIMEZONE", "Europe/Rome"))
-    event_start_hour: int = field(default_factory=lambda: int(os.getenv("EVENT_START_HOUR", "15")))
-    event_end_hour: int = field(default_factory=lambda: int(os.getenv("EVENT_END_HOUR", "16")))
+    # Heisenbug hunt windows, local time: "HH:MM-HH:MM,HH:MM-HH:MM,..."
+    event_windows: str = field(default_factory=lambda: os.getenv("EVENT_WINDOWS", "10:30-11:00,14:00-14:30,16:30-17:00"))
     cors_origins: list[str] = field(default_factory=lambda: _list("CORS_ORIGINS") or ["*"])
 
 

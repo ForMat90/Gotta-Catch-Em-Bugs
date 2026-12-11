@@ -21,10 +21,10 @@ export async function legendaryView() {
   const draw = async () => {
     const info = await api("/legendary");
     const status = h("p", { class: "message", id: "legendary-status", testid: "legendary-status" },
-      info.open ? "L'evento è aperto! Hai un solo tentativo." : `L'evento è chiuso. Torna dalle ${hhmm(info.opens_at)} alle ${hhmm(info.closes_at)}.`);
+      info.open ? "L'evento è aperto! Hai un solo tentativo." : `L'evento è chiuso. Prossima finestra: dalle ${hhmm(info.opens_at)} alle ${hhmm(info.closes_at)}.`);
     const clock = h("p", { class: "countdown", id: "legendary-countdown", testid: "legendary-countdown" });
     const tick = () => {
-      const next = info.open ? info.closes_at : (new Date(info.opens_at) > new Date() ? info.opens_at : null);
+      const next = info.open ? info.closes_at : info.opens_at;
       clock.textContent = next ? `${info.open ? "Chiude tra" : "Apre tra"} ${countdown(next)}` : "";
     };
     tick();
@@ -43,7 +43,7 @@ export async function legendaryView() {
     root.replaceChildren(h("div", { class: "card stage legendary", id: "legendary-stage", testid: "legendary-stage", "data-open": String(info.open) },
       h("div", { class: "art legendary-art", testid: "legendary-art" }, sprite(info.species, { size: 200 })),
       h("h2", { id: "legendary-name" }, info.species.name),
-      h("p", { class: "muted", id: "legendary-window", testid: "legendary-window" }, `Caccia all'Heisenbug: ogni giorno dalle ${hhmm(info.opens_at)} alle ${hhmm(info.closes_at)}.`),
+      h("p", { class: "muted", id: "legendary-window", testid: "legendary-window" }, `Caccia all'Heisenbug, ogni giorno: ${(info.windows || [info]).map((w) => `dalle ${hhmm(w.opens_at)} alle ${hhmm(w.closes_at)}`).join(", ")}. Un tentativo a testa per ogni finestra.`),
       status, clock, button,
       h("div", { class: "winners", id: "legendary-winners", testid: "legendary-winners" },
         h("h3", {}, "Catturato da"),

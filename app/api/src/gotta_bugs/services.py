@@ -105,5 +105,11 @@ def strongest(trainer_id: ObjectId) -> dict | None:
     return max(team, key=lambda b: (level_of(b), b.get("xp", 0)), default=None)
 
 
+def add_team_xp(trainer: dict, amount: int) -> None:
+    """Every Bugmon in the trainer's team gains XP (one single query). The game's own trainers never level up."""
+    if amount and not trainer.get("system"):
+        get_db().bugmons.update_many({"owner_id": trainer["_id"]}, {"$inc": {"xp": amount}})
+
+
 def add_points(trainer_id: ObjectId, points: int = 0, wins: int = 0, losses: int = 0) -> None:
     get_db().trainers.update_one({"_id": trainer_id}, {"$inc": {"points": points, "wins": wins, "losses": losses}})

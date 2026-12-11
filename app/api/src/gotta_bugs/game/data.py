@@ -60,8 +60,9 @@ TEAM_MAX_SIZE = 6
 ENCOUNTER_LEVEL_RANGE = (3, 15)
 STARTER_LEVEL = 5
 XP_PER_LEVEL = 100
-XP_PER_WIN = 40
-MAX_LEVEL = 50
+XP_PER_WIN = 40     # to every Bugmon of the winning team
+XP_PER_LOSS = 15    # to every Bugmon of the losing team: they still learn something
+MAX_LEVEL = 100
 
 POINTS_CATCH = 10
 POINTS_LEGENDARY = 100

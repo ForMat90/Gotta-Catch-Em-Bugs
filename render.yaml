@@ -24,7 +24,5 @@ services:
         generateValue: true
       - key: EVENT_TIMEZONE
         value: Europe/Rome
-      - key: EVENT_START_HOUR
-        value: "15"
-      - key: EVENT_END_HOUR
-        value: "16"
+      - key: EVENT_WINDOWS
+        value: "10:30-11:00,14:00-14:30,16:30-17:00"   # finestre della Caccia all'Heisenbug (ora italiana)

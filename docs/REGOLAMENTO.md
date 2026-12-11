@@ -35,7 +35,7 @@ Il TL valuta organizzazione del codice, pipeline e report e distribuisce **500 p
 
 ## ⚡ Caccia all'Heisenbug
 
-Ogni giorno **dalle 15:00 alle 16:00**: un tentativo a testa, uno solo lo cattura. O almeno, così dovrebbe essere…
+Ogni giorno in tre finestre: **10:30–11:00, 14:00–14:30 e 16:30–17:00** (ora italiana). In ogni finestra un tentativo a testa e uno solo lo cattura; chi l'ha già catturato non può riprenderlo, così tutti hanno una possibilità. O almeno, così dovrebbe essere…
 
 ## Fair play
 

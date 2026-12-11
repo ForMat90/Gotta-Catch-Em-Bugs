@@ -61,7 +61,7 @@ SECTION_RULES: dict[str, list[dict]] = {
     ],
     "TEAM": [
         {"code": "TEAM-01", "text": "Il soprannome può essere lungo fino a 32 caratteri e viene salvato per intero."},
-        {"code": "TEAM-02", "text": "Nella conferma \"Libera\", il pulsante \"No\" annulla e il Bugmon resta nel team."},
+        {"code": "TEAM-02", "text": "Se alla richiesta di conferma per liberare un Bugmon si risponde \"No\", l'operazione viene annullata e il Bugmon resta nel team."},
         {"code": "TEAM-03", "text": "Ogni Bugmon catturato compare nel team."},
     ],
     "BAT": [
