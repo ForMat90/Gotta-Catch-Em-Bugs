@@ -80,8 +80,8 @@ SECTION_RULES: dict[str, list[dict]] = {
         {"code": "CLA-02", "text": "Con limit=N le API restituiscono N allenatori (se ce ne sono almeno N)."},
     ],
     "LEG": [
-        {"code": "LEG-01", "text": "La Caccia all'Heisenbug è aperta ogni giorno dalle 15:00 alle 16:00 (ora italiana) e la pagina mostra questi orari."},
-        {"code": "LEG-02", "text": "Durante l'evento ogni allenatore ha un solo tentativo e un solo allenatore cattura Heisenbug."},
+        {"code": "LEG-01", "text": "La Caccia all'Heisenbug è aperta ogni giorno dalle 10:30 alle 11:00, dalle 14:00 alle 14:30 e dalle 16:30 alle 17:00 (ora italiana) e la pagina mostra questi orari."},
+        {"code": "LEG-02", "text": "In ogni finestra dell'evento ogni allenatore ha un solo tentativo e un solo allenatore cattura Heisenbug."},
     ],
     "API": [],
 }
