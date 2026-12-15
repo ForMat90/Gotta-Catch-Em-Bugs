@@ -35,7 +35,7 @@ export async function centroView() {
     teamGrid.replaceChildren(...pad(state.team, state.team_max).map((b, i) => slot("team", i, b)));
     boxGrid.replaceChildren(...pad(state.centro, state.centro_max).map((b, i) => slot("centro", i, b)));
     teamCount.textContent = `${state.team.length} / ${state.team_max}`;
-    boxCount.textContent = `${state.centro.length} / ${state.centro_max}`;
+    boxCount.textContent = `${Math.max(0, state.centro.length - 1)} / ${state.centro_max}`; // how many wait in the racks
     if (beamAt) {
       const id = beamAt;
       const mon = document.querySelector(`.centro-mon[data-id="${id}"]`);

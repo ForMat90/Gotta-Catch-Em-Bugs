@@ -20,6 +20,7 @@ SECTIONS: dict[str, str] = {
     "LEG": "Leggendario",
     "API": "Pagina API",
     "SEG": "Segnala un bug",
+    "CEN": "Centro Bugmon",
 }
 
 # Rules valid in every section.
@@ -90,6 +91,9 @@ SECTION_RULES: dict[str, list[dict]] = {
         {"code": "LEG-02", "text": "In ogni finestra dell'evento ogni allenatore ha un solo tentativo e un solo allenatore cattura Heisenbug."},
     ],
     "API": [],
+    "CEN": [
+        {"code": "CEN-01", "text": "Il contatore del deposito indica quanti Bugmon ci sono nei rack."},
+    ],
     "SEG": [
         {"code": "SEG-01", "text": "Alla segnalazione si può allegare uno screenshot in PNG, JPEG o WebP."},
     ],
@@ -146,6 +150,7 @@ _FINGERPRINTS: dict[str, str] = {
     "f831517a53c66316": "c",
     "f926796a73d74db3": "c",
     "ff86a27e6b039ab6": "c",
+    "49c85d7eed16b796": "f",
     "bbf493aa2d0cf216": "f",
     "1adbae070cabb76d": "f",
     "619df7b49aed1c71": "f",

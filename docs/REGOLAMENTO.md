@@ -10,7 +10,7 @@
 
 - Si parte dal giorno stabilito dall'organizzatore e si ha tutto il tempo che serve.
 - Tutte e tre le squadre, k6/JMeter compreso, esplorano il sito **a mano** e segnalano i bug dalla pagina **Segnala un bug**.
-- Ci sono **36 bug funzionali e visivi**, sparsi ovunque, login compreso.
+- Ci sono **37 bug funzionali e visivi**, sparsi ovunque, login compreso.
 - La **prima squadra** che segnala correttamente un bug prende **5 punti**; le altre 0.
 - Una segnalazione sbagliata costa **2 punti**: niente tiri alla cieca.
 - Un bug si segnala indicando la **sezione** in cui l'hai trovato e la **regola** che viola (pagina **Regole**).
@@ -18,11 +18,11 @@
 
 ### 🎁 Il bug bonus
 
-Da qualche parte si nasconde un **bug bonus**, che non è tra i 36. La prima squadra che lo segnala prende **20 punti**. Nessuno vi dirà dov'è.
+Da qualche parte si nasconde un **bug bonus**, che non è tra i 37. La prima squadra che lo segnala prende **20 punti**. Nessuno vi dirà dov'è.
 
 ## Fase 2 — Automazione (ognuno con il suo strumento)
 
-- **Robot Framework e Playwright**: ogni bug funzionale o visivo dimostrato con un **test automatico che fallisce** vale **+5 punti**. Vale qualsiasi dei 36, anche uno trovato da un'altra squadra nella Fase 1.
+- **Robot Framework e Playwright**: ogni bug funzionale o visivo dimostrato con un **test automatico che fallisce** vale **+5 punti**. Vale qualsiasi dei 37, anche uno trovato da un'altra squadra nella Fase 1.
 - **k6 / JMeter**: i **15 bug di carico** si trovano solo con gli script e valgono **10 punti** l'uno.
 - La prova si invia dalla stessa pagina, con il nome del test e il link alla pipeline o al report. Il TL la verifica.
 - Da questa fase il **codice del sito è disponibile**, per il debug e per la copia locale.
