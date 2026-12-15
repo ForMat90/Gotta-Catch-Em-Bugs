@@ -415,7 +415,8 @@ export function createHuntMap({ onEncounter, h, cave = null, onExit = null }) {
     return out;
   }
   cv.addEventListener("pointerdown", (e) => {
-    if (locked || e.pointerType === "touch") return; // on phones you move with the pad under the map const r = cv.getBoundingClientRect();
+    if (locked || e.pointerType === "touch") return; // on phones you move with the pad under the map
+    const r = cv.getBoundingClientRect();
     const gx = Math.floor((e.clientX-r.left)/r.width*W), gy = Math.floor((e.clientY-r.top)/r.height*H);
     if (MAP[gy]?.[gx] === 3) { goCave(); return; }
     const out = routeTo(gx, gy); if (out) path = out;
