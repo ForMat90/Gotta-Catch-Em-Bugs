@@ -2,14 +2,16 @@ import { api } from "../api.js";
 import { errorBox, h, input, page, rarityTag, select, toast, typeTag, RARITY_LABEL, TYPE_LABEL } from "../ui.js";
 import { sprite } from "../sprite.js";
 import { createHuntMap } from "./huntmap.js";
+import { createWorldMap } from "./worldmap.js";
 
 export function huntView() {
   const stage = h("div", { class: "card stage", id: "encounter-stage", testid: "encounter-stage" },
-    h("p", { class: "muted" }, "L'erba alta si muove... chissà cosa si nasconde nel codice."));
+    h("p", { class: "muted" }, "Scegli una zona: cammina fino alla sua porta sulla mappa del mondo, o usa il menu qui sopra."));
   const zone = select("encounter-zone", [["", "Ovunque"], ...Object.entries(TYPE_LABEL).map(([k, v]) => [k, `Zona ${v}`])], { "aria-label": "Zona di caccia" });
   const seed = input("encounter-seed", { placeholder: "es. test-1", "aria-label": "Seed" });
   const advanced = h("details", { class: "advanced", id: "encounter-advanced", testid: "encounter-advanced" },
-    h("summary", {}, "Per i test automatici: seed"),
+    h("summary", {}, "Per i test automatici: zona e seed"),
+    h("label", { for: "encounter-zone", class: "muted small" }, "Zona (come entrare nella sua casa sulla mappa del mondo)"), zone,
     h("p", { class: "muted small" }, "Con lo stesso seed (e la stessa zona) esce sempre lo stesso Bugmon, allo stesso livello: utile per ripetere un test. Lascialo vuoto per giocare normalmente."),
     h("label", { for: "encounter-seed", class: "muted small" }, "Seed"), seed);
   const search = h("button", { type: "button", class: "btn btn-primary", id: "start-encounter", testid: "start-encounter" }, "Cerca nell'erba alta");
@@ -17,8 +19,26 @@ export function huntView() {
   // The map only draws: walking into an encounter and pressing the button make the same API call.
   let busy = false;
   const map = createHuntMap({ h, onEncounter: () => start() });
+  // First the world map: walk to a zone and step in to hunt there. The menu and the button still work as before.
+  const toWorld = h("button", { type: "button", class: "btn btn-ghost", id: "back-to-world", testid: "back-to-world", hidden: true }, "Torna alla mappa del mondo");
+  const world = createWorldMap({ h, onEnter: (id) => {
+    if (id === "cave") { window.location.hash = "#/legendary"; return; }
+    zone.value = id === "UI" ? "LOGIC" : id; enterZone();
+  } });
+  function enterZone() {
+    map.setZone(zone.value); world.hide(); map.el.hidden = false; toWorld.hidden = false;
+  }
+  function showWorld() {
+    if (busy) return;
+    map.close(); map.el.hidden = true; toWorld.hidden = true; world.show(zone.value);
+    stage.dataset.status = ""; stage.dataset.encounterId = ""; stage.classList.remove("console"); stage.hidden = false;
+    stage.replaceChildren(h("p", { class: "muted" }, "Scegli una zona: cammina fino alla sua porta, o usa il menu qui sopra."));
+  }
+  map.el.hidden = true;
+  toWorld.addEventListener("click", showWorld);
   async function start() {
     if (busy) return;
+    if (map.el.hidden) enterZone(); // the button works from the world map too: it opens the chosen zone
     busy = true; search.disabled = true;
     stage.dataset.status = ""; stage.dataset.encounterId = "";
     stage.classList.remove("console"); stage.hidden = false;
@@ -41,12 +61,12 @@ export function huntView() {
     }
   }
   search.addEventListener("click", start);
-  zone.addEventListener("change", () => { map.setZone(zone.value); zone.blur(); });
+  zone.addEventListener("change", () => { enterZone(); zone.blur(); });
 
   return page("hunt", "Caccia",
-    h("div", { class: "toolbar" }, h("label", { for: "encounter-zone", class: "muted small" }, "Dove cerchi?"), zone, search,
-      h("span", { class: "muted small hunt-keys" }, "Muoviti con W A S D o le frecce, oppure tocca un punto della mappa: nell'erba alta si nascondono i Bugmon.")),
-    advanced, map.el, stage);
+    h("div", { class: "toolbar" }, search, toWorld,
+      h("span", { class: "muted small hunt-keys" }, "Muoviti con W A S D o le frecce, oppure tocca un punto: sulla mappa del mondo entra in una zona dalla sua porta, nell'erba alta si nascondono i Bugmon.")),
+    advanced, world.el, map.el, stage);
 }
 
 function drawSwarm(stage, enc) {

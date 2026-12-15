@@ -10,7 +10,7 @@
 
 - Si parte dal giorno stabilito dall'organizzatore e si ha tutto il tempo che serve.
 - Tutte e tre le squadre, k6/JMeter compreso, esplorano il sito **a mano** e segnalano i bug dalla pagina **Segnala un bug**.
-- Ci sono **31 bug funzionali e visivi**, sparsi ovunque, login compreso.
+- Ci sono **32 bug funzionali e visivi**, sparsi ovunque, login compreso.
 - La **prima squadra** che segnala correttamente un bug prende **5 punti**; le altre 0.
 - Una segnalazione sbagliata costa **2 punti**: niente tiri alla cieca.
 - Un bug si segnala indicando la **sezione** in cui l'hai trovato e la **regola** che viola (pagina **Regole**).

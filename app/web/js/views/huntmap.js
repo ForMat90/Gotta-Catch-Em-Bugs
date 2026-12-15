@@ -205,6 +205,11 @@ function drawRows(rows,X,Y,flip,clipH=16){
     const ch=rows[y][flip?15-x:x]; if(ch!=="."&&PAL[ch])px(ctx,X+x,Y+y,1,1,PAL[ch]);
   }
 }
+/** The same tester, drawn on any canvas (used by the world map). frame: 0 standing, 1-2 walking. */
+export function drawTester(c,X,Y,dir,frame){
+  const rows=dir==="down"?walkV(DOWN,frame):dir==="up"?walkV(UP,frame):frame===0?SIDE:frame===1?SIDE_W1:SIDE_W2, flip=dir==="left";
+  for(let y=0;y<16;y++)for(let x=0;x<16;x++){const ch=rows[y][flip?15-x:x];if(ch!=="."&&PAL[ch]){c.fillStyle=PAL[ch];c.fillRect(X+x,Y+y,1,1)}}
+}
 function playerRows(){
   const f=moving?(Math.floor(anim/6)%2)+1:0;
   if(P.dir==="down")return walkV(DOWN,f);
@@ -274,7 +279,7 @@ export function createHuntMap({ onEncounter, h, cave = null }) {
   function setZone(type) {
     zoneKey = ZONE_OF[type || ""] || "ovunque"; Z = ZONES[zoneKey]; MAP = buildMap(zoneKey); renderBG();
     P.x = 2; P.y = H-3; P.px = P.x*T; P.py = P.y*T; P.dir = "down"; path = []; sinceEnc = 0;
-    wrap.style.setProperty("--zone", Z.accent); setHud();
+    wrap.style.setProperty("--zone", Z.accent); wrap.dataset.zone = type || ""; setHud();
   }
   const free = (x,y) => x>=0 && y>=0 && x<W && y<H && MAP[y][x] !== 2 && (MAP[y][x] !== 3 || caveState.open);
   function arrived() {
@@ -290,7 +295,7 @@ export function createHuntMap({ onEncounter, h, cave = null }) {
     return null;
   }
   function update() {
-    if (locked) { moving = false; return; }
+    if (locked || wrap.hidden) { moving = false; return; }
     const tx = P.x*T, ty = P.y*T;
     if (P.px !== tx || P.py !== ty) {
       P.px += Math.sign(tx-P.px)*Math.min(2,Math.abs(tx-P.px)); P.py += Math.sign(ty-P.py)*Math.min(2,Math.abs(ty-P.py));
@@ -382,7 +387,7 @@ export function createHuntMap({ onEncounter, h, cave = null }) {
 
   /* input: only while the Hunt page is on screen */
   const typing = (e) => e.target.closest?.("input, textarea, select, [contenteditable]");
-  const onDown = (e) => { const k = e.key.toLowerCase(); if (!KEYMAP[k] || typing(e) || locked) return; keys.add(k); path = []; e.preventDefault(); };
+  const onDown = (e) => { const k = e.key.toLowerCase(); if (!KEYMAP[k] || typing(e) || locked || wrap.hidden) return; keys.add(k); path = []; e.preventDefault(); };
   const onUp = (e) => keys.delete(e.key.toLowerCase());
   const onBlur = () => keys.clear();
   addEventListener("keydown", onDown); addEventListener("keyup", onUp); addEventListener("blur", onBlur);

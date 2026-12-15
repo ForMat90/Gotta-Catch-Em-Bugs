@@ -58,6 +58,7 @@ SECTION_RULES: dict[str, list[dict]] = {
         {"code": "CAC-04", "text": "Un incontro appartiene solo a chi l'ha creato."},
         {"code": "CAC-05", "text": "Un incontro può dare al massimo un Bugmon."},
         {"code": "CAC-06", "text": "Ogni ricerca nell'erba alta fa comparire un Bugmon del Bugdex (della zona scelta), anche se cerchi tante volte di fila."},
+        {"code": "CAC-07", "text": "Sulla mappa del mondo, entrando nella casa di una zona si caccia in quella zona."},
     ],
     "TEAM": [
         {"code": "TEAM-01", "text": "Il soprannome può essere lungo fino a 32 caratteri e viene salvato per intero."},
@@ -110,6 +111,7 @@ _FINGERPRINTS: dict[str, str] = {
     "75b081050deeb01e": "c",
     "7a80ff3952943c51": "c",
     "7fb5c6f6e602579b": "f",
+    "c9d4b998d0af38d7": "f",
     "60e61189d2bd6c21": "f",
     "7fd8aec1af210e48": "f",
     "8100669e873dc211": "c",
