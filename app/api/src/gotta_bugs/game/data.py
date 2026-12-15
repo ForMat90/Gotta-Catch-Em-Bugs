@@ -57,6 +57,7 @@ BALLS: dict[str, float] = {"net": 1.0, "debugger": 1.5}
 MAX_CATCH_CHANCE = 0.95
 MAX_CATCH_ATTEMPTS = 3
 TEAM_MAX_SIZE = 6
+CENTRO_MAX_SIZE = 30  # places in the Centro Bugmon, where the Bugmon out of the team wait
 ENCOUNTER_LEVEL_RANGE = (3, 15)
 STARTER_LEVEL = 5
 XP_PER_LEVEL = 100

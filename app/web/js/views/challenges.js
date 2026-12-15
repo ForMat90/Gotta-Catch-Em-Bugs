@@ -36,7 +36,9 @@ function fightReplay(res, onDone) {
     const hit = Math.sin(Math.min(1, q / .6) * Math.PI * 4);           // two lunges each
     const lx = 96 + Math.max(0, hit) * 18, rx = 288 - Math.max(0, -hit) * 18;
     const fade = q > .65 ? (q - .65) / .35 : 0;                          // the loser goes down
-    const lp = leftWins ? 1 - q * .4 : Math.max(0, 1 - q * 1.4), rp = leftWins ? Math.max(0, 1 - q * 1.4) : 1 - q * .4;
+    // Bars go from the HP at the start of the round to what is left: the winner carries it into the next round.
+    const pct = (hp, fb) => hp ? (hp[0] + (hp[1] - hp[0]) * Math.min(1, q / .65)) / hp[2] : fb;
+    const lp = pct(r.challenger_hp, leftWins ? 1 - q * .4 : Math.max(0, 1 - q * 1.4)), rp = pct(r.opponent_hp, leftWins ? Math.max(0, 1 - q * 1.4) : 1 - q * .4);
     c.globalAlpha = leftWins ? 1 : 1 - fade; pixelBug(c, lx, 62, r.challenger_color || "#a6e22e", 2, !leftWins && q > .6 && Math.floor(t / 70) % 2);
     c.globalAlpha = leftWins ? 1 - fade : 1; pixelBug(c, rx, 62, r.opponent_color || "#f472b6", 2, leftWins && q > .6 && Math.floor(t / 70) % 2);
     c.globalAlpha = 1;

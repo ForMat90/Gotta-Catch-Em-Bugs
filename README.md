@@ -21,6 +21,7 @@ Nel sito sono nascosti **47 bug**: 32 funzionali e visivi e 15 che si vedono sol
 | Bugdex | il catalogo dei 13 Bugmon, con ricerca e filtri per tipo e rarità |
 | Caccia | incontri selvatici, ovunque o in una zona (un tipo di Bugmon), e catture con Rete o Debugger. Via API (`POST /api/encounters`) si può passare un `seed`: stesso seed e stessa zona, stesso Bugmon allo stesso livello |
 | Team | i tuoi Bugmon (massimo 6): soprannome, battaglie (con cambio Bugmon), libera |
+| Centro Bugmon | il deposito: trascini i Bugmon tra la squadra (massimo 6) e i rack (30 posti); con la squadra piena le nuove catture arrivano qui |
 | Sfide | scegli un allenatore e sfidalo: la tua squadra contro la sua, finché una delle due non ha più Bugmon in piedi. Nell'arena ci sono già una ventina di allenatori. Più le missioni |
 | Classifica | punti, vittorie, Bugmon catturati |
 | Leggendario | la Caccia all'Heisenbug, ogni giorno dalle 15 alle 16 |
@@ -69,7 +70,7 @@ Non c'è accesso diretto a MongoDB, ma tutto quello che il sito salva si può ve
 - quello che scrivi lo rileggi: catturi un Bugmon e lo ritrovi in `GET /api/team`; `GET /api/auth/me` restituisce anche `bugmon_ids`, l'elenco degli id dei tuoi Bugmon salvato nel database;
 - i conteggi devono tornare: `bugmon_ids` e `GET /api/team` hanno lo stesso numero di elementi, punti e vittorie in `GET /api/leaderboard` crescono dopo una battaglia vinta;
 - i dati restano: esci, rientra, ricarica la pagina (o riavvia i container in locale) e tutto è ancora lì;
-- vincoli: una email si registra una volta sola, un incontro dà al massimo un Bugmon, il team ha al massimo 6 Bugmon.
+- vincoli: una email si registra una volta sola, un incontro dà al massimo un Bugmon, il team ha al massimo 6 Bugmon (gli altri stanno nel Centro Bugmon).
 
 ## Far partire la gara (organizzatore)
 

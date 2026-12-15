@@ -10,7 +10,7 @@ from ..db import get_db, oid, sid
 from ..errors import GameError
 from ..game import data, engine
 from ..security import current_trainer
-from ..services import add_points, add_team_xp, level_of, now, own_bugmon, species_ref
+from ..services import add_points, add_team_xp, in_team, level_of, now, own_bugmon, species_ref
 
 router = APIRouter(tags=["challenges"])
 
@@ -67,7 +67,7 @@ def opponents(trainer: dict = Depends(current_trainer)) -> list[dict]:
                 if t["_id"] != trainer["_id"]]
     # One query for every team (not one per trainer): the database may be far from the server.
     teams: dict = {}
-    for b in db.bugmons.find({"owner_id": {"$in": [t["_id"] for t in trainers]}}, sort=[("caught_at", 1)]):
+    for b in db.bugmons.find(in_team({"$in": [t["_id"] for t in trainers]}), sort=[("caught_at", 1)]):
         teams.setdefault(b["owner_id"], []).append(b)
     for t in trainers:
         team = teams.get(t["_id"], [])
@@ -99,6 +99,7 @@ def _team_fight(mine: list[dict], theirs: list[dict], seed: str) -> dict:
         (bug_a, a), (bug_b, b) = a_side[ia], b_side[ib]
         fought_a.add(ia)
         fought_b.add(ib)
+        start_a, start_b = a.hp, b.hp
         result = engine.simulate(a, b, f"{seed}:{ia}:{ib}")
         turns += result.turns
         for hit in result.log:
@@ -114,6 +115,8 @@ def _team_fight(mine: list[dict], theirs: list[dict], seed: str) -> dict:
         else:
             a.hp = 0
             ia += 1
+        # For the replay: the winner stays in with the HP it has left.
+        rounds[-1].update({"challenger_hp": [start_a, max(0, a.hp), a.max_hp], "opponent_hp": [start_b, max(0, b.hp), b.max_hp]})
     won = ia < len(a_side)
     survivors = [a_side[i][0] for i in fought_a if a_side[i][1].hp > 0] if won else \
                 [b_side[i][0] for i in fought_b if b_side[i][1].hp > 0]
@@ -133,11 +136,11 @@ def create_challenge(body: ChallengeIn, trainer: dict = Depends(current_trainer)
     if opponent["_id"] == trainer["_id"]:
         raise GameError(422, "SELF_CHALLENGE", "Non puoi sfidare te stesso.")
     mine = own_bugmon(trainer, body.bugmon_id)
-    their_team = sorted(db.bugmons.find({"owner_id": opponent["_id"]}), key=level_of, reverse=True)
+    their_team = sorted(db.bugmons.find(in_team(opponent["_id"])), key=level_of, reverse=True)
     if not their_team:
         raise GameError(409, "NO_BUGMON", "L'avversario non ha Bugmon.")
     # Your chosen Bugmon starts, then the rest of your team; they start with their strongest.
-    my_team = [mine] + [b for b in db.bugmons.find({"owner_id": trainer["_id"]}, sort=[("caught_at", 1)]) if b["_id"] != mine["_id"]]
+    my_team = [mine] + [b for b in db.bugmons.find(in_team(trainer["_id"]), sort=[("caught_at", 1)]) if b["_id"] != mine["_id"]]
     theirs = their_team[0]
 
     seed = f"{mine['_id']}:{theirs['_id']}:{now().timestamp()}"

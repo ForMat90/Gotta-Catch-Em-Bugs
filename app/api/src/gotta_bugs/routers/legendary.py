@@ -80,7 +80,7 @@ def attempt(trainer: dict = Depends(current_trainer)):
         raise GameError(409, "ALREADY_ATTEMPTED", "Hai già fatto il tuo tentativo per questo evento.")
     if db.legendary_winners.find_one({"trainer_id": trainer["_id"]}):
         raise GameError(409, "ALREADY_CAUGHT", "Hai già catturato Heisenbug: lascia la possibilità agli altri!")
-    ensure_room(trainer)
+    to_centro = ensure_room(trainer)
     taken = winners_of(event_id)
     if taken:
         db.legendary_attempts.insert_one({"event_id": event_id, "trainer_id": trainer["_id"], "at": now()})
@@ -88,6 +88,6 @@ def attempt(trainer: dict = Depends(current_trainer)):
     time.sleep(0.2)
     db.legendary_attempts.insert_one({"event_id": event_id, "trainer_id": trainer["_id"], "at": now()})
     db.legendary_winners.insert_one({"event_id": event_id, "trainer_id": trainer["_id"], "name": trainer["name"], "at": now()})
-    add_bugmon(trainer["_id"], data.LEGENDARY_SPECIES_ID, LEGENDARY_LEVEL)
+    add_bugmon(trainer["_id"], data.LEGENDARY_SPECIES_ID, LEGENDARY_LEVEL, stored=to_centro)
     add_points(trainer["_id"], data.POINTS_LEGENDARY)
     return JSONResponse(status_code=201, content={"caught": True, "message": "Ce l'hai fatta: Heisenbug è tuo!"})

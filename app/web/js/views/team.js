@@ -52,6 +52,7 @@ export async function teamView() {
       h("div", { class: "toolbar" },
         h("p", { id: "team-count", testid: "team-count" }, `${team.length} / 6 Bugmon`),
         h("p", { class: "muted", id: "trainer-record", testid: "trainer-record" }, `${me.points} punti · ${me.wins} vittorie · ${me.losses} sconfitte`),
+        h("a", { href: "#/centro", class: "btn btn-ghost", id: "go-centro", testid: "go-centro" }, "Centro Bugmon"),
         h("a", { href: "#/leaderboard", class: "btn btn-ghost", id: "go-leaderboard", testid: "go-leaderboard" }, "Vedi classifica")),
       h("div", { class: "grid", id: "team-grid", testid: "team-grid" }, team.map((b) => card(b, refresh))));
   };

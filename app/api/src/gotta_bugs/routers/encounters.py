@@ -94,7 +94,7 @@ def catch(encounter_id: str, body: CatchIn | None = None, trainer: dict = Depend
     e = own_encounter(trainer, encounter_id)
     if e["status"] != "OPEN":
         raise GameError(409, "ENCOUNTER_CLOSED", f"L'incontro è chiuso ({e['status']}).")
-    ensure_room(trainer)
+    to_centro = ensure_room(trainer)
 
     species = data.BUGDEX[e["species_id"]]
     attempt = e["attempts"] + 1
@@ -105,11 +105,12 @@ def catch(encounter_id: str, body: CatchIn | None = None, trainer: dict = Depend
     if caught:
         new_status = "CAUGHT"
         if metrics.active("POST /api/encounters/{id}/catch") <= 8:
-            bugmon = add_bugmon(trainer["_id"], species.id, e["level"])
+            bugmon = add_bugmon(trainer["_id"], species.id, e["level"], stored=to_centro)
         else:
             bugmon = {"_id": None, "species_id": species.id, "base_level": e["level"], "xp": 0}
         add_points(trainer["_id"], data.POINTS_CATCH)
-        message = f"Preso! {species.name} (Lv. {data.STARTER_LEVEL}) è entrato nel tuo team."
+        message = (f"Preso! {species.name} (Lv. {data.STARTER_LEVEL}) è andato nel Centro Bugmon: il team è pieno." if to_centro else
+                   f"Preso! {species.name} (Lv. {data.STARTER_LEVEL}) è entrato nel tuo team.")
     elif left <= 0:
         new_status = "FLED"
         message = f"{species.name} è scappato."

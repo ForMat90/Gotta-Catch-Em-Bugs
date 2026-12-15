@@ -25,7 +25,7 @@ export async function legendaryView() {
   const console_ = h("div", { class: "card stage console", id: "legendary-console", testid: "legendary-console", hidden: true },
     h("div", { class: "say" }, say, h("div", { class: "say-meta" }, h("span", { class: "muted small" }, "Un solo tentativo per finestra · lo prende il più veloce"))),
     h("div", { class: "actions console-actions" }, tryBtn, back));
-  const map = createHuntMap({ h, onEncounter: () => {}, cave: { onEnter: () => enterCave() } });
+  const map = createHuntMap({ h, onEncounter: () => {}, cave: { onEnter: () => enterCave() }, onExit: () => { location.hash = "#/hunt"; } });
   // Heisenbug waits by the cave, inside the map (only here: the card below has no picture).
   const banner = h("div", { class: "cave-banner", id: "legendary-banner", testid: "legendary-banner" });
   // The notice board, also inside the map: windows, status, countdown, winners.

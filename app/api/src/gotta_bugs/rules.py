@@ -54,7 +54,7 @@ SECTION_RULES: dict[str, list[dict]] = {
     "CAC": [
         {"code": "CAC-01", "text": "Ogni incontro ha 3 tentativi; ogni lancio ne consuma esattamente uno."},
         {"code": "CAC-02", "text": "Il messaggio di cattura riporta il livello del Bugmon catturato."},
-        {"code": "CAC-03", "text": "Il team contiene al massimo 6 Bugmon: con il team pieno non si cattura."},
+        {"code": "CAC-03", "text": "Il team contiene al massimo 6 Bugmon: con il team pieno il Bugmon catturato va nel Centro Bugmon."},
         {"code": "CAC-04", "text": "Un incontro appartiene solo a chi l'ha creato."},
         {"code": "CAC-05", "text": "Un incontro può dare al massimo un Bugmon."},
         {"code": "CAC-06", "text": "Ogni ricerca nell'erba alta fa comparire un Bugmon del Bugdex (della zona scelta), anche se cerchi tante volte di fila."},
@@ -63,7 +63,7 @@ SECTION_RULES: dict[str, list[dict]] = {
     "TEAM": [
         {"code": "TEAM-01", "text": "Il soprannome può essere lungo fino a 32 caratteri e viene salvato per intero."},
         {"code": "TEAM-02", "text": "Se alla richiesta di conferma per liberare un Bugmon si risponde \"No\", l'operazione viene annullata e il Bugmon resta nel team."},
-        {"code": "TEAM-03", "text": "Ogni Bugmon catturato compare nel team."},
+        {"code": "TEAM-03", "text": "Ogni Bugmon catturato compare nel team (o nel Centro Bugmon, se il team è pieno)."},
     ],
     "BAT": [
         {"code": "BAT-01", "text": "Il contatore dei turni sale di 1 a ogni mossa."},

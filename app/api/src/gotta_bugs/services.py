@@ -63,23 +63,42 @@ def public_trainer(t: dict) -> dict:
     }
 
 
+def in_team(owner) -> dict:
+    """Filter for the Bugmon in the team: everything the trainer owns except what waits in the Centro Bugmon."""
+    return {"owner_id": owner, "stored": {"$ne": True}}
+
+
 def team_of(trainer_id: ObjectId) -> list[dict]:
-    return get_db().bugmons.find({"owner_id": trainer_id}, sort=[("caught_at", 1), ("_id", 1)])
+    return get_db().bugmons.find(in_team(trainer_id), sort=[("caught_at", 1), ("_id", 1)])
 
 
 def team_size(trainer_id: ObjectId) -> int:
-    return get_db().bugmons.count({"owner_id": trainer_id})
+    return get_db().bugmons.count(in_team(trainer_id))
 
 
-def ensure_room(trainer: dict) -> None:
+def centro_of(trainer_id: ObjectId) -> list[dict]:
+    return get_db().bugmons.find({"owner_id": trainer_id, "stored": True}, sort=[("caught_at", 1), ("_id", 1)])
+
+
+def centro_size(trainer_id: ObjectId) -> int:
+    return get_db().bugmons.count({"owner_id": trainer_id, "stored": True})
+
+
+def ensure_room(trainer: dict) -> bool:
+    """Where a new Bugmon goes: False = in the team, True = in the Centro Bugmon (team full)."""
     if team_size(trainer["_id"]) > data.TEAM_MAX_SIZE:
-        raise GameError(409, "TEAM_FULL", f"Il team ha già {data.TEAM_MAX_SIZE} Bugmon: liberane uno prima.")
+        if centro_size(trainer["_id"]) >= data.CENTRO_MAX_SIZE:
+            raise GameError(409, "TEAM_FULL", "Team e Centro Bugmon sono pieni: liberane uno prima.")
+        return True
+    return False
 
 
-def add_bugmon(trainer_id: ObjectId, species_id: int, level: int) -> dict:
+def add_bugmon(trainer_id: ObjectId, species_id: int, level: int, stored: bool = False) -> dict:
     db = get_db()
     doc = {"owner_id": trainer_id, "species_id": species_id, "base_level": level, "xp": 0,
            "nickname": None, "caught_at": now()}
+    if stored:
+        doc["stored"] = True
     doc["_id"] = db.bugmons.insert_one(doc)
     db.trainers.update_one({"_id": trainer_id}, {"$push": {"bugmon_ids": doc["_id"]}})
     return doc
@@ -91,12 +110,15 @@ def remove_bugmon(b: dict) -> None:
     db.trainers.update_one({"_id": b["owner_id"]}, {"$pull": {"bugmon_ids": b["_id"]}})
 
 
-def own_bugmon(trainer: dict, bugmon_id: str) -> dict:
+def own_bugmon(trainer: dict, bugmon_id: str, centro: bool = False) -> dict:
+    """One of the trainer's Bugmon. Those in the Centro Bugmon only count when centro=True."""
     from .db import oid
 
     b = get_db().bugmons.find_one({"_id": oid(bugmon_id, "BUGMON")})
     if b is None or b["owner_id"] != trainer["_id"]:
         raise GameError(404, "BUGMON_NOT_FOUND", "Questo Bugmon non è nel tuo team.")
+    if b.get("stored") and not centro:
+        raise GameError(409, "BUGMON_IN_CENTRO", "Questo Bugmon è nel Centro Bugmon: riportalo in squadra.")
     return b
 
 
@@ -108,7 +130,7 @@ def strongest(trainer_id: ObjectId) -> dict | None:
 def add_team_xp(trainer: dict, amount: int) -> None:
     """Every Bugmon in the trainer's team gains XP (one single query). The game's own trainers never level up."""
     if amount and not trainer.get("system"):
-        get_db().bugmons.update_many({"owner_id": trainer["_id"]}, {"$inc": {"xp": amount}})
+        get_db().bugmons.update_many(in_team(trainer["_id"]), {"$inc": {"xp": amount}})
 
 
 def add_points(trainer_id: ObjectId, points: int = 0, wins: int = 0, losses: int = 0) -> None:

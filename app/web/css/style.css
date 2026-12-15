@@ -377,3 +377,34 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
   .huntmap .huntmap-pad button { font-size: 20px; -webkit-user-select: none; user-select: none; }
 }
 @media (max-width: 600px) { .huntmap-hud { font-size: 7px; padding: 3px 6px; left: 6px; top: 6px; border-width: 1px; } }
+
+/* Centro Bugmon: a pixel data center with the team on the left and the racks on the right */
+.centro-hall { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 200px minmax(0, 1.5fr); gap: 16px; padding: 18px;
+  border: 1px solid var(--line); border-radius: 16px; background: radial-gradient(ellipse at 50% 0, #4fd8ff1f, transparent 60%), repeating-linear-gradient(90deg, #0d1430 0 31px, #111a3a 31px 32px), #0d1430; box-shadow: 0 0 0 6px #0f1526; }
+@media (max-width: 900px) { .centro-hall { grid-template-columns: minmax(0, 1fr); } .centro-terminal { order: -1; } }
+.centro-panel { min-width: 0; background: #0a0f22cc; border: 3px solid #1a1c2c; outline: 2px solid #2c3866; border-radius: 8px; padding: 12px; }
+.centro-panel h2 { margin: 0 0 10px; font: 10px/1.6 "Press Start 2P", var(--mono); color: #4fd8ff; display: flex; justify-content: space-between; }
+.centro-panel h2 em { font-style: normal; color: var(--accent); }
+.centro-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.centro-rack { grid-template-columns: repeat(5, minmax(0, 1fr)); max-height: 420px; overflow-y: auto; padding-right: 2px; }
+.centro-slot { position: relative; aspect-ratio: 1; min-width: 0; border-radius: 6px; background: #141c38; border: 2px dashed #2c3866; display: grid; place-items: center; transition: background .15s, border-color .15s; cursor: pointer; }
+.centro-rack .centro-slot { aspect-ratio: auto; min-height: 86px; background: repeating-linear-gradient(0deg, #10182f 0 6px, #131d3a 6px 7px); border-style: solid; border-color: #1f2a4d; }
+.centro-rack .centro-slot::after { content: ""; position: absolute; right: 5px; top: 5px; width: 4px; height: 4px; border-radius: 50%; background: #1f2a4d; }
+.centro-rack .centro-slot.full::after { background: var(--accent); box-shadow: 0 0 6px var(--accent); animation: blink 1.6s infinite; }
+.centro-slot.over, .centro-slot:focus-visible { background: #a6e22e22; border-color: var(--accent); outline: none; }
+.centro-mon { width: 92%; min-width: 0; cursor: grab; touch-action: manipulation; display: flex; flex-direction: column; align-items: center; gap: 2px; user-select: none; }
+.centro-mon .sprite { width: 100%; max-width: 64px; height: auto; animation: bug-idle 2.6s ease-in-out infinite; transform-origin: 50% 90%; }
+.centro-slot:nth-child(2n) .sprite { animation-delay: -.9s; }
+.centro-mon b { font: 7px/1.4 "Press Start 2P", var(--mono); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.centro-mon i { font: 600 10px var(--mono); color: var(--muted); font-style: normal; }
+.centro-mon.sel { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.centro-mon.dragging { opacity: .35; }
+.centro-ghost { position: fixed; z-index: 60; width: 84px; pointer-events: none; transform: translate(-50%, -50%) rotate(-6deg); filter: drop-shadow(0 8px 12px #000a); }
+.centro-beam { position: absolute; inset: 0; border-radius: 6px; pointer-events: none; background: linear-gradient(0deg, transparent, #4fd8ffaa, transparent); animation: centro-beam .55s ease-out forwards; }
+@keyframes centro-beam { from { transform: scaleY(.1); opacity: 1; } to { transform: scaleY(1.2); opacity: 0; } }
+.centro-terminal { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.centro-counter { display: grid; place-items: center; } .centro-counter svg { width: 140px; height: auto; }
+.centro-log { background: #04140a; border: 3px solid #1a1c2c; outline: 2px solid #2c3866; border-radius: 6px; padding: 10px; min-height: 140px; font: 9px/1.9 "Press Start 2P", var(--mono); color: #7cff6b; text-shadow: 0 0 6px #7cff6b88; overflow-wrap: anywhere; }
+.centro-log p { margin: 0; }
+.centro-hint { text-align: center; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .centro-mon .sprite, .centro-beam, .centro-rack .centro-slot.full::after { animation: none; } }

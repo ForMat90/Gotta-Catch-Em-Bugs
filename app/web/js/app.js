@@ -4,6 +4,7 @@ import { loginView, registerView } from "./views/auth.js";
 import { bugdexView } from "./views/bugdex.js";
 import { huntView } from "./views/hunt.js";
 import { teamView } from "./views/team.js";
+import { centroView } from "./views/centro.js";
 import { battleView } from "./views/battle.js";
 import { challengesView } from "./views/challenges.js";
 import { leaderboardView } from "./views/leaderboard.js";
@@ -20,6 +21,7 @@ const routes = [
   { path: /^#\/bugdex$/, view: bugdexView, public: true },
   { path: /^#\/hunt$/, view: huntView },
   { path: /^#\/team$/, view: teamView },
+  { path: /^#\/centro$/, view: centroView },
   { path: /^#\/battle\/([0-9a-f]{24})$/, view: battleView },
   { path: /^#\/challenges$/, view: challengesView },
   { path: /^#\/leaderboard$/, view: leaderboardView, public: true },

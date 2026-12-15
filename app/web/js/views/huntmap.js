@@ -23,6 +23,7 @@ function buildMap(key){
     for(let x=0;x<W;x++){m[0][x]=2;m[1][x]=2;m[H-1][x]=2}
     for(let y=0;y<H;y++){m[y][0]=2;m[y][W-1]=2}
     m[1][11]=3;m[1][12]=3;
+    m[H-1][2]=4; // the door back to the world map
     for(const [x,y] of [[4,4],[5,4],[7,7],[16,5],[18,8],[19,8],[3,9],[14,10],[9,4],[20,3],[6,11],[17,11]])m[y][x]=2;
     return m;
   }
@@ -325,7 +326,7 @@ export function createHuntMap({ onEncounter, h, cave = null, onExit = null }) {
     ctx.globalAlpha=.3; px(ctx,P.px+4,P.py+14,8,2,"#000"); ctx.globalAlpha=1;
     drawRows(playerRows(),P.px,P.py-2-bob,P.dir==="left");
     if (inGrass) drawGrass(P.x,P.y,t,true);
-    if (!cave) { ctx.font=FONT(6); const w=ctx.measureText("MONDO").width+8, x0=2*T+8-w/2, y0=(H-1)*T-12;
+    { ctx.font=FONT(6); const w=ctx.measureText("MONDO").width+8, x0=2*T+8-w/2, y0=(H-1)*T-12;
       px(ctx,x0-1,y0-1,w+2,11,"#1a1c2c"); px(ctx,x0,y0,w,9,"#f4f1e6"); ctx.fillStyle="#1a1c2c"; ctx.fillText("MONDO",x0+4,y0+7.5); }
     if (zoneKey==="caos" && Math.random()<.08) px(ctx,Math.random()*W*T|0,Math.random()*H*T|0,2,2,"#ffe08a");
     if (zoneKey==="grotta") {
