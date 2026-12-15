@@ -47,14 +47,27 @@ export async function centroView() {
     if (busy || (from === to)) return; // order inside the same side is not saved
     const b = listOf(from)[fi]; if (!b) return;
     const other = listOf(to)[ti] || null;
+    if (!other && to === "team" && state.team.length >= state.team_max) { say(`La squadra ha già ${state.team_max} Bugmon:`, "scambiane uno."); return; }
+    if (!other && to === "centro" && state.team.length <= 1) { say("Serve almeno un Bugmon", "in squadra!"); return; }
+    // Move it on screen at once, then let the server confirm (and go back if it says no).
+    const before = state;
+    const take = (arr, x) => arr.filter((y) => y.id !== x.id);
+    const team = from === "team" ? take(state.team, b) : [...state.team];
+    const centro = from === "centro" ? take(state.centro, b) : [...state.centro];
+    if (other) { if (to === "team") { team.splice(team.indexOf(other), 1, b); centro.push(other); } else { centro.splice(centro.indexOf(other), 1, b); team.push(other); } }
+    else (to === "team" ? team : centro).push(b);
+    state = { ...state, team, centro };
+    render(b.id);
+    if (other) say(`${nameOf(b)} e ${nameOf(other)}`, "si scambiano il posto.", `Squadra: ${state.team.length}/${state.team_max}`);
+    else say(to === "team" ? `${nameOf(b)} entra in squadra.` : `${nameOf(b)} va nel rack.`, `Squadra: ${state.team.length}/${state.team_max}`);
     busy = true;
     try {
+      const ids = (st) => [...st.team, 0, ...st.centro].map((x) => x && `${x.id}:${x.level}`).join();
+      const shown = ids(state);
       state = await api("/centro/move", { method: "POST", body: { bugmon_id: b.id, to, swap_with: other ? other.id : null } });
-      render(b.id);
-      if (other) say(`${nameOf(b)} e ${nameOf(other)}`, "si scambiano il posto.", `Squadra: ${state.team.length}/${state.team_max}`);
-      else say(to === "team" ? `${nameOf(b)} entra in squadra.` : `${nameOf(b)} va nel rack.`, `Squadra: ${state.team.length}/${state.team_max}`);
+      if (ids(state) !== shown) render(); // redraw only if the server's version differs (keeps the beam going)
     } catch (err) {
-      say(err.message); toast(err.message, "error"); render();
+      state = before; say(err.message); toast(err.message, "error"); render();
     } finally { busy = false; }
   }
 

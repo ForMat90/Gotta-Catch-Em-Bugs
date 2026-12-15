@@ -297,12 +297,15 @@ export function createHuntMap({ onEncounter, h, cave = null, onExit = null }) {
     if (sinceEnc > 2 && Math.random() < 0.14) { sinceEnc = 0; path = []; keys.clear(); onEncounter(); }
   }
   function nextDir() {
-    for (const k of [...keys].reverse()) if (KEYMAP[k]) return KEYMAP[k];
+    // In the Caos zone up and down come out swapped (the pad under the map too).
+    const flip = { up: "down", down: "up" };
+    for (const k of [...keys].reverse()) if (KEYMAP[k]) return zoneKey === "caos" && flip[KEYMAP[k]] ? flip[KEYMAP[k]] : KEYMAP[k];
     if (path.length) { const [nx,ny] = path.shift(); return Object.keys(DIRS).find(d => P.x+DIRS[d][0]===nx && P.y+DIRS[d][1]===ny); }
     if (caveAfterPath) { caveAfterPath = false; if (P.x===11 && P.y===2) return "up"; }
     return null;
   }
   function update() {
+    wrap.dataset.pos = `${P.x},${P.y}`; // where the tester stands (column,row): handy for tests
     if (locked || wrap.hidden) { moving = false; return; }
     const tx = P.x*T, ty = P.y*T;
     if (P.px !== tx || P.py !== ty) {

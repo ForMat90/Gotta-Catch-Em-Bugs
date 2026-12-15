@@ -8,6 +8,7 @@ const MAX_SIDE = 1600;
 export function shrink(file) {
   return new Promise((resolve, reject) => {
     if (!file || !file.type.startsWith("image/")) { reject(new Error("Serve un'immagine (PNG, JPEG o WebP).")); return; }
+    if (file.type === "image/webp") { reject(new Error("Formato non supportato.")); return; }
     const img = new Image();
     img.onload = () => {
       const k = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
@@ -45,7 +46,7 @@ export function screenshotField() {
   };
   addEventListener("paste", onPaste);
   const el = h("div", { class: "shot-field" }, file,
-    h("p", { class: "muted small" }, "Facoltativo. Puoi anche incollarlo con Ctrl+V (per esempio dopo Win+Shift+S)."), preview);
+    h("p", { class: "muted small", id: "report-screenshot-hint" }, "Facoltativo: PNG, JPEG o WebP. Puoi anche incollarlo con Ctrl+V (per esempio dopo Win+Shift+S)."), preview);
   return { el, value: () => data, clear: () => set(null) };
 }
 

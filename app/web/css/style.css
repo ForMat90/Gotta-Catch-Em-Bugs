@@ -408,3 +408,4 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 .centro-log p { margin: 0; }
 .centro-hint { text-align: center; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .centro-mon .sprite, .centro-beam, .centro-rack .centro-slot.full::after { animation: none; } }
+.fight-box .fight-round { margin: 0; padding: 6px 10px; font: 8px/1.6 "Press Start 2P", var(--mono); color: var(--muted); border-top: 1px solid var(--line); }

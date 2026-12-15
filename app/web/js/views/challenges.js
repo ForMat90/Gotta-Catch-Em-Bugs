@@ -15,7 +15,9 @@ function fightReplay(res, onDone) {
   const rounds = res.rounds || [];
   const W = 384, H = 120, cv = h("canvas", { width: W, height: H, class: "fight-replay", "aria-hidden": "true" });
   const skip = h("button", { type: "button", class: "btn btn-ghost small", id: "challenge-replay-skip" }, "Salta");
-  const box = h("div", { class: "fight-box", id: "challenge-replay", testid: "challenge-replay" }, cv, skip);
+  const roundText = h("p", { class: "fight-round small", id: "challenge-replay-round", testid: "challenge-replay-round" });
+  const total = rounds.length + 1; // shown on the counter
+  const box = h("div", { class: "fight-box", id: "challenge-replay", testid: "challenge-replay" }, cv, roundText, skip);
   const c = cv.getContext("2d"); c.imageSmoothingEnabled = false;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const per = Math.max(450, Math.min(900, 4000 / Math.max(1, rounds.length)));
@@ -32,6 +34,7 @@ function fightReplay(res, onDone) {
     c.fillStyle = "#0f1526"; c.fillRect(0, 0, W, H);
     c.fillStyle = "#1b2440"; c.beginPath(); c.ellipse(96, 98, 70, 12, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(288, 98, 70, 12, 0, 0, 7); c.fill();
     if (!r) { finish(); return; }
+    const rt = `Round ${i + 1}/${total}`; if (roundText.textContent !== rt) roundText.textContent = rt;
     const leftWins = r.winner === r.challenger;
     const hit = Math.sin(Math.min(1, q / .6) * Math.PI * 4);           // two lunges each
     const lx = 96 + Math.max(0, hit) * 18, rx = 288 - Math.max(0, -hit) * 18;
@@ -44,10 +47,11 @@ function fightReplay(res, onDone) {
     c.globalAlpha = 1;
     bar(96, 108, lp); bar(288, 108, rp);
     label(r.challenger.toUpperCase().slice(0, 14), 96, 14, "#1a1c2c"); label(r.opponent.toUpperCase().slice(0, 14), 288, 14, "#1a1c2c");
-    c.font = '8px "Press Start 2P", monospace'; c.fillStyle = "#8a96b8"; c.textAlign = "center"; c.fillText(`ROUND ${i + 1}/${rounds.length}`, W / 2, 60); c.textAlign = "start";
+    c.font = '8px "Press Start 2P", monospace'; c.fillStyle = "#8a96b8"; c.textAlign = "center"; c.fillText(`ROUND ${i + 1}/${total}`, W / 2, 60); c.textAlign = "start";
     if (t >= rounds.length * per + 250) { finish(); return; }
     requestAnimationFrame(draw);
   }
+  roundText.textContent = rounds.length ? `Round 1/${total}` : "";
   if (reduce || !rounds.length) setTimeout(finish, 0); else requestAnimationFrame(draw);
   return box;
 }
@@ -101,7 +105,7 @@ export async function challengesView() {
   const opponentSearch = h("input", { type: "search", class: "input", id: "opponent-search", testid: "opponent-search",
     placeholder: "Cerca per nome…", "aria-label": "Cerca un avversario per nome", autocomplete: "off" });
   const fillPick = () => {
-    const q = plain(opponentSearch.value.trim());
+    const q = plain(opponentSearch.value);
     const list = opponents.filter((o) => !q || plain(o.name).includes(q));
     const keep = opponentPick.value;
     opponentPick.replaceChildren(h("option", { value: "" }, list.length ? "Scegli un avversario" : "Nessun allenatore con questo nome"),

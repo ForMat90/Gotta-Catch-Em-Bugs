@@ -19,6 +19,7 @@ SECTIONS: dict[str, str] = {
     "CLA": "Classifica",
     "LEG": "Leggendario",
     "API": "Pagina API",
+    "SEG": "Segnala un bug",
 }
 
 # Rules valid in every section.
@@ -59,6 +60,7 @@ SECTION_RULES: dict[str, list[dict]] = {
         {"code": "CAC-05", "text": "Un incontro può dare al massimo un Bugmon."},
         {"code": "CAC-06", "text": "Ogni ricerca nell'erba alta fa comparire un Bugmon del Bugdex (della zona scelta), anche se cerchi tante volte di fila."},
         {"code": "CAC-07", "text": "Sulla mappa del mondo, entrando nella casa di una zona si caccia in quella zona."},
+        {"code": "CAC-08", "text": "Le frecce (e i pulsanti sotto la mappa) muovono il tester nella direzione indicata, in tutte le zone."},
     ],
     "TEAM": [
         {"code": "TEAM-01", "text": "Il soprannome può essere lungo fino a 32 caratteri e viene salvato per intero."},
@@ -76,6 +78,8 @@ SECTION_RULES: dict[str, list[dict]] = {
         {"code": "SFI-03", "text": "Le missioni si giocano con \"Combatti\" (e con \"Rivincita\" dopo una sconfitta) o si abbandonano con \"Fuggi\"."},
         {"code": "SFI-04", "text": "I nomi degli allenatori sono scritti correttamente, anche con accenti e apostrofi."},
         {"code": "SFI-05", "text": "Nel menu gli avversari sono in ordine alfabetico."},
+        {"code": "SFI-06", "text": "Il replay della sfida mostra il round in corso su quanti round sono stati combattuti."},
+        {"code": "SFI-07", "text": "La ricerca degli avversari trova il nome anche con spazi prima o dopo."},
     ],
     "CLA": [
         {"code": "CLA-01", "text": "La classifica è ordinata per punti dal più alto al più basso, poi per vittorie, poi per nome."},
@@ -86,6 +90,9 @@ SECTION_RULES: dict[str, list[dict]] = {
         {"code": "LEG-02", "text": "In ogni finestra dell'evento ogni allenatore ha un solo tentativo e un solo allenatore cattura Heisenbug."},
     ],
     "API": [],
+    "SEG": [
+        {"code": "SEG-01", "text": "Alla segnalazione si può allegare uno screenshot in PNG, JPEG o WebP."},
+    ],
 }
 
 _SALT = "gceb-2026"
@@ -139,6 +146,10 @@ _FINGERPRINTS: dict[str, str] = {
     "f831517a53c66316": "c",
     "f926796a73d74db3": "c",
     "ff86a27e6b039ab6": "c",
+    "bbf493aa2d0cf216": "f",
+    "1adbae070cabb76d": "f",
+    "619df7b49aed1c71": "f",
+    "264421b652c327fc": "f",
 }
 
 
