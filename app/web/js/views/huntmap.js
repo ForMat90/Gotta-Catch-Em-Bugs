@@ -319,7 +319,7 @@ export function createHuntMap({ onEncounter, h, cave = null }) {
       if (caveState.open) { ctx.globalAlpha=.25+.35*g; px(ctx,10*T+12,10,4*T-24,2*T-12,"#f472b6"); ctx.globalAlpha=1;
         for (let i=0;i<8;i++) px(ctx,10*T+8+((i*13+t/30)%(4*T-16)),24-((t/20+i*9)%20),2,2,"#f9a8d4"); }
       else for (let i=0;i<4;i++) px(ctx,10*T+6,6+i*7,4*T-12,2,i%2?"#111":"#ffd43b");
-      if (caveState.sign && (!caveState.open || (signAt && t-signAt < 2800))) {
+      if (caveState.sign && signAt && t-signAt < 2800) {
         ctx.font=FONT(7); const msg=caveState.sign.toUpperCase(), w=Math.min(W*T-12, ctx.measureText(msg).width+16), x0=(W*T-w)/2;
         px(ctx,x0-2,46,w+4,24,"#1a1c2c"); px(ctx,x0,48,w,20,"#f4f1e6"); ctx.fillStyle="#1a1c2c"; ctx.fillText(msg,x0+8,61,w-16);
       }

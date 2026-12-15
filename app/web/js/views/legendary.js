@@ -30,7 +30,7 @@ export async function legendaryView() {
   const banner = h("div", { class: "cave-banner", id: "legendary-banner", testid: "legendary-banner" });
   // The notice board, also inside the map: windows, status, countdown, winners.
   const board = h("div", { class: "cave-board", id: "legendary-stage", testid: "legendary-stage" });
-  map.el.append(banner, board);
+  map.el.append(banner);
   const leave = () => { map.close("heisenbug"); console_.hidden = true; banner.hidden = false; board.hidden = false; };
   back.addEventListener("click", leave);
 
@@ -62,12 +62,16 @@ export async function legendaryView() {
     info = await api("/legendary");
     const signs = info.you_attempted ? "Hai già tentato: torna alla prossima finestra"
       : `Chiusa · riapre dalle ${hhmm(info.opens_at)} alle ${hhmm(info.closes_at)}`;
-    map.setCave({ open: info.open && !info.you_attempted, sign: signs });
+    map.setCave({ open: info.open && !info.you_attempted, sign: signs, signOnBumpOnly: true });
     banner.dataset.open = String(info.open);
     banner.replaceChildren(h("div", { class: "art legendary-art", testid: "legendary-art" }, sprite(info.species, { size: 200 })),
       h("h2", { id: "legendary-name" }, info.species.name));
-    const status = h("p", { class: "message", id: "legendary-status", testid: "legendary-status" },
-      info.open ? "L'evento è aperto! Entra nella grotta: hai un solo tentativo." : `L'evento è chiuso. Prossima finestra: dalle ${hhmm(info.opens_at)} alle ${hhmm(info.closes_at)}.`);    const clock = h("p", { class: "countdown", id: "legendary-countdown", testid: "legendary-countdown" });
+    // Just under the map: CHIUSA in red, APERTA in green (only the word), then times and winners.
+    const state = h("strong", { class: info.open ? "state-open" : "state-closed" }, info.open ? "APERTA" : "CHIUSA");
+    const status = h("p", { class: "message", id: "legendary-status", testid: "legendary-status" }, "La grotta è ", state,
+      info.open ? (info.you_attempted ? " · hai già fatto il tuo tentativo: torna alla prossima finestra." : " · entra: Heisenbug ti aspetta, hai un solo tentativo.")
+        : ` · riapre dalle ${hhmm(info.opens_at)} alle ${hhmm(info.closes_at)}.`);
+    const clock = h("p", { class: "countdown", id: "legendary-countdown", testid: "legendary-countdown" });
     const tick = () => {
       const next = info.open ? info.closes_at : info.opens_at;
       clock.textContent = next ? `${info.open ? "Chiude tra" : "Apre tra"} ${countdown(next)}` : "";
@@ -75,14 +79,10 @@ export async function legendaryView() {
     tick();
     clearInterval(timer);
     timer = setInterval(tick, 1000);
-    // Walks to the cave by itself (handy on a phone, and for automated tests): inside, the capture scene starts.
-    const button = h("button", { type: "button", class: "btn btn-primary", id: "catch-legendary", testid: "catch-legendary",
-      disabled: !info.open || info.you_attempted }, info.you_attempted ? "Tentativo già fatto" : "Vai alla grotta");
-    button.addEventListener("click", () => map.goCave());
     board.dataset.open = String(info.open);
     board.replaceChildren(
+      h("div", { class: "board-row" }, status, clock),
       h("p", { class: "board-line", id: "legendary-window", testid: "legendary-window" }, `Caccia all'Heisenbug, ogni giorno: ${(info.windows || [info]).map((w) => `dalle ${hhmm(w.opens_at)} alle ${hhmm(w.closes_at)}`).join(", ")}. Un tentativo a testa per ogni finestra.`),
-      h("div", { class: "board-row" }, h("div", {}, status, clock), button),
       h("div", { class: "winners", id: "legendary-winners", testid: "legendary-winners" },
         h("span", {}, "Catturato da: "),
         info.winners.length ? h("ul", {}, info.winners.map((w) => h("li", { testid: "legendary-winner" }, w))) : h("span", { class: "muted" }, "nessuno, per ora.")));
@@ -90,5 +90,5 @@ export async function legendaryView() {
   await draw();
   return { node: page("legendary", "Il leggendario",
     h("p", { class: "muted small hunt-keys" }, "Muoviti con W A S D o le frecce, oppure tocca un punto: durante l'evento la grotta si apre ed Heisenbug ti aspetta dentro."),
-    map.el, console_), cleanup: () => clearInterval(timer) };
+    map.el, board, console_), cleanup: () => clearInterval(timer) };
 }
