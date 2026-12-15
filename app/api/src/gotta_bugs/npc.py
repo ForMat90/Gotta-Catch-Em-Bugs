@@ -32,6 +32,7 @@ NPCS = [
     ("Dino Sauro", 30, 3, 7, [("flaky-test", 6)]),
     ("Rino Oto", 140, 10, 2, [("deadlock", 11)]),
     ("Franca Mente", 55, 5, 6, [("works-on-my-machine", 8), ("off-by-one", 6)]),
+    ("de Bugger", 45, 4, 5, [("ghost-404", 7), ("flaky-test", 5)]),
 ]
 
 

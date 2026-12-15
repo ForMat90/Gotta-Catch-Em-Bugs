@@ -6,7 +6,7 @@
 
 Ci si registra con la mail aziendale, si sceglie la squadra e un Bugmon iniziale, si va a caccia, si combatte, si sfidano gli altri allenatori e, ogni giorno dalle 15 alle 16, si prova a catturare il leggendario Heisenbug.
 
-Nel sito sono nascosti **45 bug**: 30 funzionali e visivi e 15 che si vedono solo sotto carico. E poi c'è un bug bonus, ben nascosto. La gara si gioca in due fasi, con un tabellone in tempo reale: tutto è spiegato nel [regolamento](docs/REGOLAMENTO.md) e nelle pagine **Regole** e **Tabellone** del sito.
+Nel sito sono nascosti **46 bug**: 31 funzionali e visivi e 15 che si vedono solo sotto carico. E poi c'è un bug bonus, ben nascosto. La gara si gioca in due fasi, con un tabellone in tempo reale: tutto è spiegato nel [regolamento](docs/REGOLAMENTO.md) e nelle pagine **Regole** e **Tabellone** del sito.
 
 | Caccia | Battaglia |
 |---|---|

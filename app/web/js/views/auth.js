@@ -14,7 +14,7 @@ function rulebook() {
     h("h3", {}, "Fase 1 — Caccia libera"),
     h("p", {}, "Tutti contro tutti, anche k6/JMeter: si esplora il sito ", hl("a mano", "c-lime"),
       " e si segnalano i bug dalla pagina ", hl("Segnala un bug", "c-yellow"), ". Ci sono ",
-      hl("30 bug funzionali e visivi", "c-blue"), ", sparsi ovunque, login compreso. La prima squadra che ne segnala uno prende ",
+      hl("31 bug funzionali e visivi", "c-blue"), ", sparsi ovunque, login compreso. La prima squadra che ne segnala uno prende ",
       hl("5 punti", "c-lime"), ", le altre 0. Le segnalazioni sbagliate costano ", hl("2 punti", "c-red"), ": niente tiri alla cieca. ",
       "Il TL legge le segnalazioni: se la descrizione non corrisponde al bug, la annulla."),
     h("p", { class: "docker-tip" }, "🐳 Vuoi il sito sul tuo PC? Scarica il repository ",

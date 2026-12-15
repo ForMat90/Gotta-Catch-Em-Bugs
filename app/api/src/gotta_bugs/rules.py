@@ -74,6 +74,7 @@ SECTION_RULES: dict[str, list[dict]] = {
         {"code": "SFI-02", "text": "L'esito mostrato nel riquadro del risultato e quello nello storico coincidono."},
         {"code": "SFI-03", "text": "Le missioni si giocano con \"Combatti\" (e con \"Rivincita\" dopo una sconfitta) o si abbandonano con \"Fuggi\"."},
         {"code": "SFI-04", "text": "I nomi degli allenatori sono scritti correttamente, anche con accenti e apostrofi."},
+        {"code": "SFI-05", "text": "Nel menu gli avversari sono in ordine alfabetico."},
     ],
     "CLA": [
         {"code": "CLA-01", "text": "La classifica è ordinata per punti dal più alto al più basso, poi per vittorie, poi per nome."},
@@ -109,6 +110,7 @@ _FINGERPRINTS: dict[str, str] = {
     "75b081050deeb01e": "c",
     "7a80ff3952943c51": "c",
     "7fb5c6f6e602579b": "f",
+    "60e61189d2bd6c21": "f",
     "7fd8aec1af210e48": "f",
     "8100669e873dc211": "c",
     "8a93b4ed29336bcf": "f",

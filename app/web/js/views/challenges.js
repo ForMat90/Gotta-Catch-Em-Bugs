@@ -53,6 +53,21 @@ export async function challengesView() {
   const label = (name) => unescape(encodeURIComponent(name));
   const opponentPick = select("opponent-select", [["", "Scegli un avversario"], ...opponents.map((o) => [o.id, label(o.name) + (o.bully ? BULLY : "")])],
     { "aria-label": "Avversario" });
+  // Search by name next to the full list: it filters the menu (and picks the trainer when only one is left).
+  const plain = (t) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const opponentSearch = h("input", { type: "search", class: "input", id: "opponent-search", testid: "opponent-search",
+    placeholder: "Cerca per nome…", "aria-label": "Cerca un avversario per nome", autocomplete: "off" });
+  const fillPick = () => {
+    const q = plain(opponentSearch.value.trim());
+    const list = opponents.filter((o) => !q || plain(o.name).includes(q));
+    const keep = opponentPick.value;
+    opponentPick.replaceChildren(h("option", { value: "" }, list.length ? "Scegli un avversario" : "Nessun allenatore con questo nome"),
+      ...list.map((o) => h("option", { value: o.id }, label(o.name) + (o.bully ? BULLY : ""))));
+    if (list.some((o) => o.id === keep)) opponentPick.value = keep;
+    else if (q && list.length === 1) opponentPick.value = list[0].id;
+    if (opponentPick.value !== keep) showOpponent();
+  };
+  opponentSearch.addEventListener("input", () => fillPick());
   const opponentSlot = h("div", { id: "opponent-slot", testid: "opponent-slot" });
   const showOpponent = () => {
     const o = opponents.find((x) => x.id === opponentPick.value);
@@ -118,7 +133,7 @@ export async function challengesView() {
         h("h2", {}, "Missioni"), h("div", { class: "grid", id: "mission-list", testid: "mission-list" }, missionCards)),
       h("section", { class: "arena-col", id: "opponents-col" },
         h("h2", {}, "Avversari"),
-        opponents.length ? h("div", { class: "toolbar", id: "opponent-picker", testid: "opponent-picker" }, opponentPick) : h("p", { class: "muted" }, "Nessun altro allenatore, per ora."),
+        opponents.length ? h("div", { class: "toolbar", id: "opponent-picker", testid: "opponent-picker" }, opponentPick, opponentSearch) : h("p", { class: "muted" }, "Nessun altro allenatore, per ora."),
         resultSlot, opponentSlot,
         h("h2", {}, "Storico"), history)));
 }
