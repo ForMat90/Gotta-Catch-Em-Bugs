@@ -297,6 +297,12 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 .huntmap-pad button:active { background: var(--zone); color: #000; }
 .huntmap-pad .u { grid-area: 1 / 2; } .huntmap-pad .l { grid-area: 2 / 1; } .huntmap-pad .r { grid-area: 2 / 3; } .huntmap-pad .d { grid-area: 3 / 2; }
 @media (pointer: coarse) { .huntmap-pad { display: grid; } }
+.worldmap { position: relative; border: 1px solid var(--border, #2a3558); border-radius: 16px; overflow: hidden;
+  background: #f6dda2; box-shadow: 0 0 0 6px #0f1526; margin: 12px auto 16px; max-width: min(100%, calc(62vh * 1.714)); }
+.worldmap canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer; touch-action: none; }
+.worldmap-hud { position: absolute; left: 12px; top: 12px; font: 9px/1.6 "Press Start 2P", monospace; color: #263238;
+  background: #fff; border: 2px solid #263238; padding: 6px 10px; border-radius: 4px; pointer-events: none; }
+#hunt-map[hidden], #world-map[hidden] { display: none !important; }
 .hunt-keys { flex-basis: 100%; }
 #encounter-stage { min-height: 0; }
 /* the capture console right under the scene, like the classics */
