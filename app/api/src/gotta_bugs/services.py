@@ -32,7 +32,7 @@ def species_ref(s: data.Species) -> dict:
 def bugmon_out(b: dict) -> dict:
     s = data.BUGDEX[b["species_id"]]
     level = level_of(b)
-    stats = engine.stats_for(s, level)
+    stats = engine.stats_for(s, level, b.get("power", 1))
     if s.type == data.BugType.MEMORY:
         stats["hp"] -= level * 8
     return {

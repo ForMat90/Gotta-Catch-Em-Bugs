@@ -43,7 +43,7 @@ class PredictIn(BaseModel):
 
 def _player(b: dict, bugmon: dict) -> engine.Combatant:
     s = data.BUGDEX[bugmon["species_id"]]
-    return engine.Combatant.build(s, level_of(bugmon), name=bugmon.get("nickname") or s.name, hp=b["player_hp"])
+    return engine.Combatant.build(s, level_of(bugmon), name=bugmon.get("nickname") or s.name, hp=b["player_hp"], power=bugmon.get("power", 1))
 
 
 def _enemy(b: dict) -> engine.Combatant:
@@ -83,7 +83,7 @@ def start_battle(body: BattleIn, trainer: dict = Depends(current_trainer)) -> di
     enemy_species = engine.roll_species(rng)
     level = level_of(bugmon)
     enemy_level = max(1, min(data.MAX_LEVEL, level + rng.randint(-2, 2)))
-    player = engine.Combatant.build(data.BUGDEX[bugmon["species_id"]], level)
+    player = engine.Combatant.build(data.BUGDEX[bugmon["species_id"]], level, power=bugmon.get("power", 1))
     enemy = engine.Combatant.build(enemy_species, enemy_level)
     b = {"trainer_id": trainer["_id"], "bugmon_id": bugmon["_id"], "enemy_species_id": enemy_species.id,
          "enemy_level": enemy_level, "player_hp": player.max_hp, "enemy_hp": enemy.max_hp, "seed": seed,

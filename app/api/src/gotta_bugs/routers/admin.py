@@ -162,3 +162,4 @@ def reset_contest() -> dict:
     db.claims.delete_many({})
     db.settings.delete_one({"_id": "contest"})
     return {"status": "reset"}
+

@@ -42,7 +42,7 @@ def _side(b: dict, owner_name: str) -> dict:
 
 
 def _fight(mine: dict, theirs_species: data.Species, theirs_level: int, seed: str) -> tuple[bool, int, list]:
-    a = engine.Combatant.build(data.BUGDEX[mine["species_id"]], level_of(mine), name="A")
+    a = engine.Combatant.build(data.BUGDEX[mine["species_id"]], level_of(mine), name="A", power=mine.get("power", 1))
     b = engine.Combatant.build(theirs_species, theirs_level, name="B")
     result = engine.simulate(a, b, seed)
     log = [asdict(h) for h in result.log]
@@ -86,7 +86,7 @@ def _team_fight(mine: list[dict], theirs: list[dict], seed: str) -> dict:
     The survivor keeps its remaining HP. Whoever still has a Bugmon standing at the end wins.
     """
     def lineup(team: list[dict], side: str) -> list[tuple[dict, engine.Combatant]]:
-        return [(b, engine.Combatant.build(data.BUGDEX[b["species_id"]], level_of(b), name=f"{side}{i}"))
+        return [(b, engine.Combatant.build(data.BUGDEX[b["species_id"]], level_of(b), name=f"{side}{i}", power=b.get("power", 1)))
                 for i, b in enumerate(team)]
 
     a_side, b_side = lineup(mine, "A"), lineup(theirs, "B")

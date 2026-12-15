@@ -22,15 +22,16 @@ def rng_for(*parts: object) -> random.Random:
 
 # --------------------------------------------------------------------------- stats
 
-def stats_for(species: Species, level: int) -> dict[str, int]:
+def stats_for(species: Species, level: int, power: int = 1) -> dict[str, int]:
+    """power multiplies every stat; it is 1 for every Bugmon unless set by hand in the database."""
     hp = math.floor(species.hp * 2 * level / 100) + level + 10
     def other(base: int) -> int:
         return math.floor(base * 2 * level / 100) + 5
     return {
-        "hp": hp,
-        "attack": other(species.attack),
-        "defense": other(species.defense),
-        "speed": other(species.speed),
+        "hp": hp * power,
+        "attack": other(species.attack) * power,
+        "defense": other(species.defense) * power,
+        "speed": other(species.speed) * power,
     }
 
 
@@ -75,8 +76,8 @@ class Combatant:
     speed: int
 
     @classmethod
-    def build(cls, species: Species, level: int, name: str | None = None, hp: int | None = None) -> "Combatant":
-        s = stats_for(species, level)
+    def build(cls, species: Species, level: int, name: str | None = None, hp: int | None = None, power: int = 1) -> "Combatant":
+        s = stats_for(species, level, power)
         return cls(
             name=name or species.name,
             species=species,
