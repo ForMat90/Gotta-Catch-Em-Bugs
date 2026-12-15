@@ -67,7 +67,9 @@ def status(trainer: dict = Depends(current_trainer)) -> dict:
     attempted = get_db().legendary_attempts.find_one({"event_id": event_id, "trainer_id": trainer["_id"]}) is not None
     return {"open": is_open, "event_id": event_id, **window,
             "species": species_ref(data.BUGDEX[data.LEGENDARY_SPECIES_ID]),
-            "winners": [w["name"] for w in winners_of(event_id)], "you_attempted": attempted}
+            "winners": [w["name"] for w in winners_of(event_id)], "you_attempted": attempted,
+            "last_winner": next(({"name": w["name"], "at": _iso(w["at"] if w["at"].tzinfo else w["at"].replace(tzinfo=timezone.utc))} for w in
+                                 get_db().legendary_winners.find({}, sort=[("at", -1)], limit=1)), None)}
 
 
 @router.post("/attempt", summary="Un tentativo a testa durante l'evento: il primo che arriva cattura Heisenbug")

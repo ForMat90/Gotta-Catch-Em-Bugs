@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { h, page } from "../ui.js";
+import { rulebook } from "./auth.js";
 
 function ruleList(rules) {
   return h("ul", { class: "rules" }, rules.map((r) => h("li", { class: "rule", id: `rule-${r.code}`, testid: `rule-${r.code}` },
@@ -10,6 +11,9 @@ export async function rulesView() {
   const [data, contest] = await Promise.all([api("/rules"), api("/contest")]);
   return page("rules", "Regole",
     h("div", { class: "card phase-banner", id: "phase-banner", testid: "phase-banner", "data-phase": contest.phase }, `🏁 ${contest.phase_label}`),
+    // The same rulebook as on the login page, so it is always at hand.
+    h("details", { class: "card rules-book", id: "rules-rulebook", testid: "rules-rulebook" },
+      h("summary", {}, "🐛 Il regolamento della gara (squadre, fasi, Heisenbug, fair play)"), rulebook()),
     h("p", { class: "muted" }, "Un bug si segnala indicando la sezione in cui l'hai trovato e la regola che viola. Le regole generali valgono in tutte le sezioni."),
     h("section", { class: "card" }, h("h2", {}, "Regole generali (tutte le sezioni)"), ruleList(data.general)),
     data.sections.filter((s) => (data.by_section[s.id] || []).length).map((s) =>

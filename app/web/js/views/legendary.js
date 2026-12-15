@@ -84,8 +84,12 @@ export async function legendaryView() {
       h("div", { class: "board-row" }, status, clock),
       h("p", { class: "board-line", id: "legendary-window", testid: "legendary-window" }, `Caccia all'Heisenbug, ogni giorno: ${(info.windows || [info]).map((w) => `dalle ${hhmm(w.opens_at)} alle ${hhmm(w.closes_at)}`).join(", ")}. Un tentativo a testa per ogni finestra.`),
       h("div", { class: "winners", id: "legendary-winners", testid: "legendary-winners" },
-        h("span", {}, "Catturato da: "),
-        info.winners.length ? h("ul", {}, info.winners.map((w) => h("li", { testid: "legendary-winner" }, w))) : h("span", { class: "muted" }, "nessuno, per ora.")));
+        ...(info.winners.length || info.open || !info.last_winner
+          ? [h("span", {}, "Catturato da: "),
+             info.winners.length ? h("ul", {}, info.winners.map((w) => h("li", { testid: "legendary-winner" }, w))) : h("span", { class: "muted" }, "nessuno, per ora.")]
+          : [h("span", {}, "Ultima cattura: "),   // closed: who caught it last time
+             h("span", { id: "legendary-last-winner", testid: "legendary-last-winner" },
+               `${info.last_winner.name}, ${new Date(info.last_winner.at).toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`)])));
   };
   await draw();
   return { node: page("legendary", "Il leggendario",
