@@ -30,7 +30,7 @@ export async function legendaryView() {
   const banner = h("div", { class: "cave-banner", id: "legendary-banner", testid: "legendary-banner" });
   // The notice board, also inside the map: windows, status, countdown, winners.
   const board = h("div", { class: "cave-board", id: "legendary-stage", testid: "legendary-stage" });
-  map.el.append(banner);
+  map.screen.append(banner);
   const leave = () => { map.close("heisenbug"); console_.hidden = true; banner.hidden = false; board.hidden = false; };
   back.addEventListener("click", leave);
 
@@ -89,6 +89,6 @@ export async function legendaryView() {
   };
   await draw();
   return { node: page("legendary", "Il leggendario",
-    h("p", { class: "muted small hunt-keys" }, "Muoviti con W A S D o le frecce, oppure tocca un punto: durante l'evento la grotta si apre ed Heisenbug ti aspetta dentro."),
+    h("p", { class: "muted small hunt-keys" }, "Muoviti con W A S D o le frecce (o clicca un punto); da telefono con la croce sotto la mappa. Durante l'evento la grotta si apre ed Heisenbug ti aspetta dentro."),
     map.el, board, console_), cleanup: () => clearInterval(timer) };
 }

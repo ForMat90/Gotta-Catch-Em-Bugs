@@ -19,7 +19,7 @@ Nel sito sono nascosti **47 bug**: 32 funzionali e visivi e 15 che si vedono sol
 | Menu | Cosa si fa |
 |---|---|
 | Bugdex | il catalogo dei 13 Bugmon, con ricerca e filtri per tipo e rarità |
-| Caccia | incontri selvatici, ovunque o in una zona (un tipo di Bugmon), e catture con Rete o Debugger. Per i test c'è il `seed`: stesso seed e stessa zona, stesso Bugmon allo stesso livello |
+| Caccia | incontri selvatici, ovunque o in una zona (un tipo di Bugmon), e catture con Rete o Debugger. Via API (`POST /api/encounters`) si può passare un `seed`: stesso seed e stessa zona, stesso Bugmon allo stesso livello |
 | Team | i tuoi Bugmon (massimo 6): soprannome, battaglie (con cambio Bugmon), libera |
 | Sfide | scegli un allenatore e sfidalo: la tua squadra contro la sua, finché una delle due non ha più Bugmon in piedi. Nell'arena ci sono già una ventina di allenatori. Più le missioni |
 | Classifica | punti, vittorie, Bugmon catturati |

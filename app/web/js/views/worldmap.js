@@ -98,7 +98,7 @@ export function createWorldMap({ h, onEnter }) {
   const hud = h("div", { class: "huntmap-hud" }, "MAPPA DEL ", h("em", {}, "MONDO"));
   const pad = h("div", { class: "huntmap-pad", "aria-label": "Croce direzionale" },
     ...[["up", "▲", "u"], ["left", "◀", "l"], ["right", "▶", "r"], ["down", "▼", "d"]].map(([d, t, c]) => h("button", { type: "button", class: c, "data-d": d, "aria-label": d }, t)));
-  wrap.append(cv, hud, pad);
+  wrap.append(h("div", { class: "huntmap-screen" }, cv, hud), pad);
   const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false;
   const bg = renderBG();
   const P = { x: 4, y: 11, px: 4 * T, py: 11 * T, dir: "down" };
@@ -167,7 +167,8 @@ export function createWorldMap({ h, onEnter }) {
   }
   const tile = (e) => { const r = cv.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * W), Math.floor((e.clientY - r.top) / r.height * H)]; };
   const nodeAt = ([gx, gy]) => NODES.find((n) => Math.abs(n.x - gx) <= 1 && gy >= n.y - 2 && gy <= n.y);
-  cv.addEventListener("pointerdown", (e) => { // tap a building to walk to its door, or a path tile to walk there
+  cv.addEventListener("pointerdown", (e) => { // click a building to walk to its door, or a spot to walk there
+    if (e.pointerType === "touch") return; // on phones you move with the pad under the map
     const t = tile(e), n = nodeAt(t), goal = n ? [n.x, n.y] : t;
     const out = routeTo(goal[0], goal[1]); if (out) path = out;
   });

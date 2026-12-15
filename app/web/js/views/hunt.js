@@ -7,18 +7,12 @@ import { createWorldMap } from "./worldmap.js";
 export function huntView() {
   const stage = h("div", { class: "card stage", id: "encounter-stage", testid: "encounter-stage" },
     h("p", { class: "muted" }, "Scegli una zona: cammina fino alla sua casa sulla mappa del mondo ed entra dalla porta."));
-  const zone = select("encounter-zone", [["", "Ovunque"], ...Object.entries(TYPE_LABEL).map(([k, v]) => [k, `Zona ${v}`])], { "aria-label": "Zona di caccia" });
-  const seed = input("encounter-seed", { placeholder: "es. test-1", "aria-label": "Seed" });
-  const advanced = h("details", { class: "advanced", id: "encounter-advanced", testid: "encounter-advanced" },
-    h("summary", {}, "Per i test automatici (per giocare non serve)"),
-    h("p", { class: "muted small" }, "Serve a chi scrive test: qui scegli la zona senza camminare sulla mappa e fissi un seed. Con lo stesso seed e la stessa zona esce sempre lo stesso Bugmon, allo stesso livello, così il test si può ripetere. Poi premi \"Cerca nell'erba alta\"."),
-    h("label", { for: "encounter-zone", class: "muted small" }, "Zona"), zone,
-    h("label", { for: "encounter-seed", class: "muted small" }, "Seed"), seed);
+  const zone = { value: "" }; // the zone you are in: you choose it by entering its house on the world map
   const search = h("button", { type: "button", class: "btn btn-primary", id: "start-encounter", testid: "start-encounter" }, "Cerca nell'erba alta");
 
   // The map only draws: walking into an encounter and pressing the button make the same API call.
   let busy = false;
-  const map = createHuntMap({ h, onEncounter: () => start() });
+  const map = createHuntMap({ h, onEncounter: () => start(), onExit: () => showWorld() });
   // First the world map: walk to a zone and step in to hunt there. The menu and the button still work as before.
   const toWorld = h("button", { type: "button", class: "btn btn-ghost", id: "back-to-world", testid: "back-to-world", hidden: true }, "Torna alla mappa del mondo");
   const world = createWorldMap({ h, onEnter: (id) => {
@@ -45,7 +39,7 @@ export function huntView() {
     stage.replaceChildren(h("p", { class: "muted" }, "Qualcosa si muove nell'erba…"));
     try {
       const [enc] = await Promise.all([
-        api("/encounters", { method: "POST", body: { type: zone.value || null, seed: seed.value.trim() || null } }),
+        api("/encounters", { method: "POST", body: { type: zone.value || null } }),
         map.intro(),
       ]);
       if (enc.status === "SWARM") {
@@ -61,12 +55,11 @@ export function huntView() {
     }
   }
   search.addEventListener("click", start);
-  zone.addEventListener("change", () => { enterZone(); zone.blur(); });
 
   return page("hunt", "Caccia",
     h("div", { class: "toolbar" }, search, toWorld,
-      h("span", { class: "muted small hunt-keys" }, "Muoviti con W A S D o le frecce, oppure tocca un punto: sulla mappa del mondo entra in una zona dalla sua porta, nell'erba alta si nascondono i Bugmon.")),
-    advanced, world.el, map.el, stage);
+      h("span", { class: "muted small hunt-keys" }, "Muoviti con W A S D o le frecce (o clicca un punto); da telefono con la croce sotto la mappa. Sulla mappa del mondo entra in una zona dalla sua porta: nell'erba alta si nascondono i Bugmon.")),
+    world.el, map.el, stage);
 }
 
 function drawSwarm(stage, enc) {
@@ -134,9 +127,7 @@ function drawEncounter(stage, enc, map) {
       h("h2", { class: "encounter-name", id: "encounter-name", testid: "encounter-name" }, enc.species.name,
         h("small", { id: "encounter-level", testid: "encounter-level" }, ` Lv. ${enc.level}`)),
       h("div", { class: "tags" }, typeTag(enc.species.type), rarityTag(enc.species.rarity))),
-    h("div", { class: "say" }, message,
-      h("div", { class: "say-meta" }, attempts,
-        h("span", { class: "muted small", id: "encounter-seed-used", testid: "encounter-seed-used" }, `seed di questo incontro: ${enc.seed}`))),
+    h("div", { class: "say" }, message, h("div", { class: "say-meta" }, attempts)),
     h("div", { class: "actions console-actions" }, balls, leave));
   // Keys while the scene is open: 1 = Rete, 2 = Debugger, Esc = back to the map
   const onKey = (e) => {

@@ -41,6 +41,7 @@ function buildMap(key){
     if(m[y][x]===0&&!(x<5&&y>H-5))m[y][x]=2;
   }
   for(let y=H-4;y<H-1;y++)for(let x=1;x<5;x++)m[y][x]=0; // spawn
+  m[H-1][2]=4; // the door back to the world map, in the bottom wall next to the spawn
   return m;
 }
 
@@ -126,6 +127,10 @@ function renderBG(){
     for(let x=0;x<W*T;x+=4)px(c,x,(H-1)*T+6,3,10,"#d9b44a");
   }
   for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(MAP[y][x]===2&&!(zoneKey==="memoria"&&y===H-1))drawObstacle(c,x,y);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(MAP[y][x]===4){ // exit door: wooden door with a green arrow
+    const X=x*T,Y=y*T;px(c,X,Y,T,T,"#1a1c2c");px(c,X+2,Y+1,12,15,"#8a5a2b");px(c,X+3,Y+2,10,13,"#a8713a");
+    px(c,X+11,Y+8,2,2,"#ffd166");px(c,X+5,Y+5,2,6,"#a6e22e");px(c,X+4,Y+6,4,1,"#a6e22e");px(c,X+3,Y+7,6,1,"#a6e22e");
+  }
   if(zoneKey==="grotta"){ // the cave mouth
     const X=10*T,Y=0;px(c,X-T,Y,6*T,2*T,"#2a2236");px(c,X,Y,4*T,2*T,"#3a3148");px(c,X+4,Y+4,4*T-8,2*T-4,"#5b5070");
     px(c,X+10,Y+8,4*T-20,2*T-8,"#07050a");px(c,X+14,Y+6,4*T-28,4,"#07050a");
@@ -259,14 +264,15 @@ const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
  * The walkable map of the Hunt page. It only draws: every encounter still goes through
  * onEncounter(), i.e. the same POST /api/encounters as the "Cerca nell'erba alta" button.
  */
-export function createHuntMap({ onEncounter, h, cave = null }) {
+export function createHuntMap({ onEncounter, h, cave = null, onExit = null }) {
   const wrap = h("div", { class: "huntmap", id: "hunt-map", testid: "hunt-map" });
   const cv = h("canvas", { width: W*T, height: H*T, class: "huntmap-map", "aria-label": "Mappa della caccia: muoviti con WASD, le frecce o toccando un punto" });
   const fx = h("canvas", { width: W*T, height: H*T, class: "huntmap-fx" });
   const hud = h("div", { class: "huntmap-hud" });
   const pad = h("div", { class: "huntmap-pad", "aria-label": "Croce direzionale" },
     ...[["up","▲","u"],["left","◀","l"],["right","▶","r"],["down","▼","d"]].map(([d,t,c])=>h("button",{type:"button",class:c,"data-d":d,"aria-label":d},t)));
-  wrap.append(cv, fx, hud, pad);
+  const screen = h("div", { class: "huntmap-screen" }, cv, fx, hud);
+  wrap.append(screen, pad);
   ctx = cv.getContext("2d"); const fctx = fx.getContext("2d");
   ctx.imageSmoothingEnabled = false; fctx.imageSmoothingEnabled = false;
   try { document.fonts.load(FONT(8)); } catch {}
@@ -283,6 +289,7 @@ export function createHuntMap({ onEncounter, h, cave = null }) {
   }
   const free = (x,y) => x>=0 && y>=0 && x<W && y<H && MAP[y][x] !== 2 && (MAP[y][x] !== 3 || caveState.open);
   function arrived() {
+    if (MAP[P.y][P.x] === 4) { path = []; keys.clear(); P.y--; P.py = P.y*T; P.dir = "up"; onExit?.(); return; }
     if (MAP[P.y][P.x] === 3) { path = []; keys.clear(); P.y++; P.py = P.y*T; cave?.onEnter(); return; }
     if (MAP[P.y][P.x] !== 1) return;
     rustle = { x: P.x, y: P.y, t: performance.now() }; sinceEnc++;
@@ -318,6 +325,8 @@ export function createHuntMap({ onEncounter, h, cave = null }) {
     ctx.globalAlpha=.3; px(ctx,P.px+4,P.py+14,8,2,"#000"); ctx.globalAlpha=1;
     drawRows(playerRows(),P.px,P.py-2-bob,P.dir==="left");
     if (inGrass) drawGrass(P.x,P.y,t,true);
+    if (!cave) { ctx.font=FONT(6); const w=ctx.measureText("MONDO").width+8, x0=2*T+8-w/2, y0=(H-1)*T-12;
+      px(ctx,x0-1,y0-1,w+2,11,"#1a1c2c"); px(ctx,x0,y0,w,9,"#f4f1e6"); ctx.fillStyle="#1a1c2c"; ctx.fillText("MONDO",x0+4,y0+7.5); }
     if (zoneKey==="caos" && Math.random()<.08) px(ctx,Math.random()*W*T|0,Math.random()*H*T|0,2,2,"#ffe08a");
     if (zoneKey==="grotta") {
       const g=(Math.sin(t/300)+1)/2;
@@ -402,7 +411,7 @@ export function createHuntMap({ onEncounter, h, cave = null }) {
     return out;
   }
   cv.addEventListener("pointerdown", (e) => {
-    if (locked) return; const r = cv.getBoundingClientRect();
+    if (locked || e.pointerType === "touch") return; // on phones you move with the pad under the map const r = cv.getBoundingClientRect();
     const gx = Math.floor((e.clientX-r.left)/r.width*W), gy = Math.floor((e.clientY-r.top)/r.height*H);
     if (MAP[gy]?.[gx] === 3) { goCave(); return; }
     const out = routeTo(gx, gy); if (out) path = out;
@@ -424,6 +433,7 @@ export function createHuntMap({ onEncounter, h, cave = null }) {
 
   return {
     el: wrap,
+    screen,
     setZone,
     lock() { locked = true; keys.clear(); path = []; clearSwarm(); },
     /** Flashes, circuits lighting up and the screen breaking into lines (about 1.4 s). */
@@ -486,7 +496,7 @@ export function createHuntMap({ onEncounter, h, cave = null }) {
       swarmBox = h("div", { class: "huntmap-swarm", id: "swarm", testid: "swarm", role: "status" },
         h("p", { class: "huntmap-say", id: "swarm-message" }, message), btn);
       btn.addEventListener("click", () => { clearSwarm(); locked = false; onClear?.(); });
-      wrap.append(swarmBox); btn.focus({ preventScroll: true });
+      screen.append(swarmBox); btn.focus({ preventScroll: true });
     },
   };
 }
