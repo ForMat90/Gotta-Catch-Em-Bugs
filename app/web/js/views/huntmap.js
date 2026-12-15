@@ -1,5 +1,7 @@
 // Gotta Catch 'Em Bugs: the walkable pixel-art map of the Hunt page (drawing and input only).
 const T = 16, W = 24, H = 14;
+const GRASS_IMAGE = new Image();
+GRASS_IMAGE.src = "assets/highgrass.png";
 
 const ZONES = {
   ovunque:     {name:"PRATO", accent:"#a6e22e", floor:["#5fb84a","#57ad43"], detail:"#7fd15c", dark:"#2f6b2a"},
@@ -138,6 +140,10 @@ function drawGrass(x,y,t,front){
   const X=x*T,Y=y*T,n=hash(x,y,5),rust=(rustle.x===x&&rustle.y===y)?Math.max(0,1-(t-rustle.t)/350):0;
   const sway=Math.round(Math.sin(t/420+x*.7+y*.3)*1+rust*Math.sin(t/30)*2);
   if(zoneKey==="ovunque"){
+    if(GRASS_IMAGE.complete&&GRASS_IMAGE.naturalWidth){
+      ctx.drawImage(GRASS_IMAGE,0,0,16,16,X,Y,T,T);
+      return;
+    }
     const cols=["#2f7d32","#3f9c3f","#58c24e"];
     for(let i=0;i<4;i++){
       const bx=X+1+i*4,by=front?Y+8:Y+2;
@@ -187,7 +193,7 @@ function drawGrass(x,y,t,front){
 }
 
 /* ---------- player sprite (original) ---------- */
-const PAL={k:"#1a1c2c",h:"#a6e22e",H:"#6fa31a",s:"#f4c39b",e:"#1a1c2c",b:"#3b5dc9",d:"#29366f",w:"#ffffff",p:"#333c57",o:"#ffcd75"};
+const PAL={k:"#1a1c2c",h:"#ef3340",H:"#f7f7f2",s:"#f4c39b",e:"#1a1c2c",b:"#3b82c4",d:"#1e3f73",w:"#ffffff",p:"#25314f",o:"#ffcd75"};
 const mirror=r=>r+[...r].reverse().join("");
 const DOWN=["........",".....kkk","....khhh","...khhhh","..kkkHHH","...kssss","...kseks","...kssss","....kkks","...kbbbk","..kbbbwb","..ksbbbb","..kkdddd","...kpppp","...kppk.","...kkk.."].map(mirror);
 const UP=["........",".....kkk","....khhh","...khhhh","...khhhh","...kHhhh","...kHHhh","...kssss","....kkks","...kbbbk","..kbbbbb","..ksbbbb","..kkdddd","...kpppp","...kppk.","...kkk.."].map(mirror);

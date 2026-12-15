@@ -2,6 +2,7 @@ import { api } from "../api.js";
 import { errorBox, h, input, page, rarityTag, select, toast, typeTag, RARITY_LABEL, TYPE_LABEL } from "../ui.js";
 import { sprite } from "../sprite.js";
 import { createHuntMap } from "./huntmap.js";
+import { createWorldMap } from "./worldmap.js";
 
 export function huntView() {
   const stage = h("div", { class: "card stage", id: "encounter-stage", testid: "encounter-stage" },
@@ -13,10 +14,23 @@ export function huntView() {
     h("p", { class: "muted small" }, "Con lo stesso seed (e la stessa zona) esce sempre lo stesso Bugmon, allo stesso livello: utile per ripetere un test. Lascialo vuoto per giocare normalmente."),
     h("label", { for: "encounter-seed", class: "muted small" }, "Seed"), seed);
   const search = h("button", { type: "button", class: "btn btn-primary", id: "start-encounter", testid: "start-encounter" }, "Cerca nell'erba alta");
+  const worldButton = h("button", { type: "button", class: "btn btn-ghost", id: "show-world-map", testid: "show-world-map", hidden: true }, "Torna alla mappa delle sezioni");
 
   // The map only draws: walking into an encounter and pressing the button make the same API call.
   let busy = false;
   const map = createHuntMap({ h, onEncounter: () => start() });
+  const world = createWorldMap({
+    h,
+    onEnter: (type) => {
+      zone.value = type;
+      map.setZone(type);
+      world.hide();
+      map.el.hidden = false;
+      worldButton.hidden = false;
+    },
+  });
+  map.el.hidden = true;
+  world.show("");
   async function start() {
     if (busy) return;
     busy = true; search.disabled = true;
@@ -41,12 +55,23 @@ export function huntView() {
     }
   }
   search.addEventListener("click", start);
-  zone.addEventListener("change", () => { map.setZone(zone.value); zone.blur(); });
+  zone.addEventListener("change", () => {
+    map.setZone(zone.value);
+    world.hide();
+    map.el.hidden = false;
+    worldButton.hidden = false;
+    zone.blur();
+  });
+  worldButton.addEventListener("click", () => {
+    map.el.hidden = true;
+    worldButton.hidden = true;
+    world.show(zone.value);
+  });
 
   return page("hunt", "Caccia",
-    h("div", { class: "toolbar" }, h("label", { for: "encounter-zone", class: "muted small" }, "Dove cerchi?"), zone, search,
+    h("div", { class: "toolbar" }, h("label", { for: "encounter-zone", class: "muted small" }, "Dove cerchi?"), zone, search, worldButton,
       h("span", { class: "muted small hunt-keys" }, "Muoviti con W A S D o le frecce, oppure tocca un punto della mappa: nell'erba alta si nascondono i Bugmon.")),
-    advanced, map.el, stage);
+    advanced, world.el, map.el, stage);
 }
 
 function drawSwarm(stage, enc) {
