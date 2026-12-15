@@ -1,6 +1,7 @@
 import { api, session } from "../api.js";
 import { fmtTime, h, page, select, toast } from "../ui.js";
 import { sprite } from "../sprite.js";
+import { pixelBug } from "./huntmap.js";
 
 function teamSelect(id, team) {
   if (!team.length) return select(id, [["", "Non hai Bugmon: catturane uno in Caccia"]], { "aria-label": "Il tuo Bugmon", disabled: true });
@@ -8,6 +9,46 @@ function teamSelect(id, team) {
 }
 
 const BULLY = " 😠";
+
+// A short replay of the automatic fight: one round after the other, a few seconds in all.
+function fightReplay(res, onDone) {
+  const rounds = res.rounds || [];
+  const W = 384, H = 120, cv = h("canvas", { width: W, height: H, class: "fight-replay", "aria-hidden": "true" });
+  const skip = h("button", { type: "button", class: "btn btn-ghost small", id: "challenge-replay-skip" }, "Salta");
+  const box = h("div", { class: "fight-box", id: "challenge-replay", testid: "challenge-replay" }, cv, skip);
+  const c = cv.getContext("2d"); c.imageSmoothingEnabled = false;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const per = Math.max(450, Math.min(900, 4000 / Math.max(1, rounds.length)));
+  let done = false, t0 = performance.now();
+  const finish = () => { if (done) return; done = true; box.classList.add("fight-done"); onDone(); };
+  skip.addEventListener("click", finish);
+  const label = (txt, x, y, color) => { c.font = '8px "Press Start 2P", monospace'; const w = c.measureText(txt).width + 10;
+    c.fillStyle = "#1a1c2c"; c.fillRect(x - w / 2 - 2, y - 11, w + 4, 16); c.fillStyle = "#f4f1e6"; c.fillRect(x - w / 2, y - 9, w, 12);
+    c.fillStyle = color; c.fillText(txt, x - w / 2 + 5, y); };
+  const bar = (x, y, p) => { c.fillStyle = "#1a1c2c"; c.fillRect(x - 32, y, 64, 6); c.fillStyle = p > .5 ? "#4ade80" : p > .2 ? "#facc15" : "#f87171"; c.fillRect(x - 31, y + 1, 62 * p, 4); };
+  function draw(now) {
+    if (done || !cv.isConnected && now - t0 > 200) { if (!done) finish(); return; }
+    const t = Math.max(0, now - t0), i = Math.min(rounds.length - 1, Math.floor(t / per)), r = rounds[i], q = Math.min(1, (t - i * per) / per);
+    c.fillStyle = "#0f1526"; c.fillRect(0, 0, W, H);
+    c.fillStyle = "#1b2440"; c.beginPath(); c.ellipse(96, 98, 70, 12, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(288, 98, 70, 12, 0, 0, 7); c.fill();
+    if (!r) { finish(); return; }
+    const leftWins = r.winner === r.challenger;
+    const hit = Math.sin(Math.min(1, q / .6) * Math.PI * 4);           // two lunges each
+    const lx = 96 + Math.max(0, hit) * 18, rx = 288 - Math.max(0, -hit) * 18;
+    const fade = q > .65 ? (q - .65) / .35 : 0;                          // the loser goes down
+    const lp = leftWins ? 1 - q * .4 : Math.max(0, 1 - q * 1.4), rp = leftWins ? Math.max(0, 1 - q * 1.4) : 1 - q * .4;
+    c.globalAlpha = leftWins ? 1 : 1 - fade; pixelBug(c, lx, 62, r.challenger_color || "#a6e22e", 2, !leftWins && q > .6 && Math.floor(t / 70) % 2);
+    c.globalAlpha = leftWins ? 1 - fade : 1; pixelBug(c, rx, 62, r.opponent_color || "#f472b6", 2, leftWins && q > .6 && Math.floor(t / 70) % 2);
+    c.globalAlpha = 1;
+    bar(96, 108, lp); bar(288, 108, rp);
+    label(r.challenger.toUpperCase().slice(0, 14), 96, 14, "#1a1c2c"); label(r.opponent.toUpperCase().slice(0, 14), 288, 14, "#1a1c2c");
+    c.font = '8px "Press Start 2P", monospace'; c.fillStyle = "#8a96b8"; c.textAlign = "center"; c.fillText(`ROUND ${i + 1}/${rounds.length}`, W / 2, 60); c.textAlign = "start";
+    if (t >= rounds.length * per + 250) { finish(); return; }
+    requestAnimationFrame(draw);
+  }
+  if (reduce || !rounds.length) setTimeout(finish, 0); else requestAnimationFrame(draw);
+  return box;
+}
 
 function resultBox(res) {
   const me = session.name;
@@ -80,7 +121,9 @@ export async function challengesView() {
       go.disabled = true;
       try {
         const res = await api("/challenges", { method: "POST", body: { opponent_id: o.id, bugmon_id: pick.value } });
-        resultSlot.replaceChildren(resultBox(res));
+        // the result is already in the page (tests read it at once); it fades in after the short replay
+        const result = resultBox(res); result.classList.add("result-wait");
+        resultSlot.replaceChildren(fightReplay(res, () => result.classList.remove("result-wait")), result);
         [opponents] = await Promise.all([api("/opponents"), refreshTeam()]);
         showOpponent();
         await refreshHistory();

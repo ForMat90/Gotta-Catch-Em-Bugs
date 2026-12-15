@@ -6,13 +6,13 @@ import { createWorldMap } from "./worldmap.js";
 
 export function huntView() {
   const stage = h("div", { class: "card stage", id: "encounter-stage", testid: "encounter-stage" },
-    h("p", { class: "muted" }, "Scegli una zona: cammina fino alla sua porta sulla mappa del mondo, o usa il menu qui sopra."));
+    h("p", { class: "muted" }, "Scegli una zona: cammina fino alla sua casa sulla mappa del mondo ed entra dalla porta."));
   const zone = select("encounter-zone", [["", "Ovunque"], ...Object.entries(TYPE_LABEL).map(([k, v]) => [k, `Zona ${v}`])], { "aria-label": "Zona di caccia" });
   const seed = input("encounter-seed", { placeholder: "es. test-1", "aria-label": "Seed" });
   const advanced = h("details", { class: "advanced", id: "encounter-advanced", testid: "encounter-advanced" },
-    h("summary", {}, "Per i test automatici: zona e seed"),
-    h("label", { for: "encounter-zone", class: "muted small" }, "Zona (come entrare nella sua casa sulla mappa del mondo)"), zone,
-    h("p", { class: "muted small" }, "Con lo stesso seed (e la stessa zona) esce sempre lo stesso Bugmon, allo stesso livello: utile per ripetere un test. Lascialo vuoto per giocare normalmente."),
+    h("summary", {}, "Per i test automatici (per giocare non serve)"),
+    h("p", { class: "muted small" }, "Serve a chi scrive test: qui scegli la zona senza camminare sulla mappa e fissi un seed. Con lo stesso seed e la stessa zona esce sempre lo stesso Bugmon, allo stesso livello, così il test si può ripetere. Poi premi \"Cerca nell'erba alta\"."),
+    h("label", { for: "encounter-zone", class: "muted small" }, "Zona"), zone,
     h("label", { for: "encounter-seed", class: "muted small" }, "Seed"), seed);
   const search = h("button", { type: "button", class: "btn btn-primary", id: "start-encounter", testid: "start-encounter" }, "Cerca nell'erba alta");
 
@@ -32,7 +32,7 @@ export function huntView() {
     if (busy) return;
     map.close(); map.el.hidden = true; toWorld.hidden = true; world.show(zone.value);
     stage.dataset.status = ""; stage.dataset.encounterId = ""; stage.classList.remove("console"); stage.hidden = false;
-    stage.replaceChildren(h("p", { class: "muted" }, "Scegli una zona: cammina fino alla sua porta, o usa il menu qui sopra."));
+    stage.replaceChildren(h("p", { class: "muted" }, "Scegli una zona: cammina fino alla sua casa ed entra dalla porta."));
   }
   map.el.hidden = true;
   toWorld.addEventListener("click", showWorld);

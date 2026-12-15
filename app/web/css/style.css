@@ -349,3 +349,21 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 .cave-board .board-line, .cave-board .winners { color: var(--muted, #8a96b8); }
 .cave-board .winners { display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; margin-top: 2px; }
 .cave-board .winners ul { display: inline-flex; gap: 8px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; color: #fff; font-weight: 600; }
+
+/* challenges: short replay of the automatic fight */
+.fight-box { position: relative; margin: 0 0 10px; border: 1px solid var(--border, #2a3558); border-radius: 12px; overflow: hidden; background: #0f1526; }
+.fight-box canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.fight-box .btn { position: absolute; right: 8px; bottom: 8px; }
+.fight-box.fight-done .btn { display: none; }
+.result-wait { opacity: 0; transform: translateY(6px); }
+#challenge-result { transition: opacity .35s, transform .35s; }
+
+/* team: the Bugmon are alive (a little bob, legs and antennae wiggle) */
+.team-card .sprite { animation: bug-idle 2.6s ease-in-out infinite; transform-origin: 50% 90%; }
+.team-card:nth-child(2n) .sprite { animation-delay: -.7s; }
+.team-card:nth-child(3n) .sprite { animation-delay: -1.4s; }
+.team-card .sprite path { animation: bug-legs .9s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+.team-card:hover .sprite { animation-duration: .9s; }
+@keyframes bug-idle { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-5px) rotate(-3deg); } 60% { transform: translateY(-2px) rotate(3deg); } }
+@keyframes bug-legs { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .team-card .sprite, .team-card .sprite path { animation: none; } }

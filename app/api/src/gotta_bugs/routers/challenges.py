@@ -106,7 +106,8 @@ def _team_fight(mine: list[dict], theirs: list[dict], seed: str) -> dict:
             h["attacker"], h["defender"] = names.get(h["attacker"], h["attacker"]), names.get(h["defender"], h["defender"])
             log.append(h)
         rounds.append({"challenger": names[a.name], "opponent": names[b.name],
-                       "winner": names[result.winner], "turns": result.turns})
+                       "winner": names[result.winner], "turns": result.turns,
+                       "challenger_color": a.species.color, "opponent_color": b.species.color})
         if result.winner == a.name:
             b.hp = 0
             ib += 1

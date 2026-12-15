@@ -219,7 +219,7 @@ function playerRows(){
 
 
 /* ---------- capture scene drawing ---------- */
-function pixelBug(c,cx,cy,color,s,flash){
+export function pixelBug(c,cx,cy,color,s,flash){
   const col=flash?"#ffffff":color, ink="#1a1c2c";
   const dot=(x,y,cl)=>{c.fillStyle=cl;c.fillRect(cx+x*s,cy+y*s,s,s)};
   for(let y=-11;y<=11;y++)for(let x=-9;x<=9;x++){const d=(x/9)**2+((y-2)/10)**2;if(d<=1)dot(x,y+4,d>.78?ink:col)}

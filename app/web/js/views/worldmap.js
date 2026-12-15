@@ -37,6 +37,16 @@ for (const [a, b] of LINKS) {
   PATH.add(key(x, y));
 }
 const HOUSES = new Map(NODES.map((n) => [key(n.x, n.y), n])); // step up from the door into the building to enter
+// Free movement on the grass: only trees, the river and the walls of the buildings block you.
+const riverX = (y) => 22 - ((y * 7) % 3 === 0 ? 1 : 0);
+const TREES = new Set();
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const nearNode = NODES.some((n) => Math.abs(n.x - x) <= 1 && y >= n.y - 1 && y <= n.y + 1);
+  if (!PATH.has(key(x, y)) && !nearNode && x < 21 && hash(x, y, 7) <= .16) TREES.add(key(x, y));
+}
+const WALLS = new Set();
+for (const n of NODES) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 0; dy++) if (dx || dy) WALLS.add(key(n.x + dx, n.y + dy));
+const walkable = (x, y) => x >= 0 && y >= 0 && x < W && y < H && x < riverX(y) && !TREES.has(key(x, y)) && !WALLS.has(key(x, y));
 
 function drawIcon(c, n, X, Y) { // 16x12 roof area of the building
   const col = n.color;
@@ -60,15 +70,14 @@ function renderBG() {
     if (n > .93) { px(c, X + 9, Y + 9, 2, 2, "#fff"); px(c, X + 10, Y + 8, 1, 1, "#ffd24a"); }
   }
   // a little river on the right, with a bridge where the path crosses
-  for (let y = 0; y < H; y++) { const x = 22 - ((y * 7) % 3 === 0 ? 1 : 0); px(c, x * T, y * T, T * 2, T, "#3fa9d8"); px(c, x * T + 3, y * T + 5, 6, 1, "#9be3ff"); }
+  for (let y = 0; y < H; y++) { const x = riverX(y); px(c, x * T, y * T, T * 2, T, "#3fa9d8"); px(c, x * T + 3, y * T + 5, 6, 1, "#9be3ff"); }
   for (const p of PATH) {
     const [x, y] = p.split(",").map(Number), X = x * T, Y = y * T;
     px(c, X, Y, T, T, "#e8cf8f"); px(c, X + 2 + (hash(x, y, 2) * 10 | 0), Y + 6, 2, 1, "#cdb06d"); px(c, X + 5, Y + 12, 1, 1, "#cdb06d");
   }
   // trees around, never on paths or buildings
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const k = key(x, y), nearNode = NODES.some((n) => Math.abs(n.x - x) <= 1 && y >= n.y - 1 && y <= n.y + 1);
-    if (PATH.has(k) || nearNode || x >= 21 || hash(x, y, 7) > .16) continue;
+    if (!TREES.has(key(x, y))) continue;
     const X = x * T, Y = y * T;
     px(c, X + 6, Y + 10, 4, 5, "#6b4226"); px(c, X + 2, Y + 2, 12, 9, "#2e8b3c"); px(c, X + 4, Y + 1, 8, 2, "#2e8b3c"); px(c, X + 4, Y + 3, 4, 3, "#47b356");
   }
@@ -95,7 +104,9 @@ export function createWorldMap({ h, onEnter }) {
   const P = { x: 4, y: 11, px: 4 * T, py: 11 * T, dir: "down" };
   let keys = new Set(), path = [], moving = false, anim = 0, alive = true, hover = null;
 
-  const free = (x, y) => PATH.has(key(x, y)) || HOUSES.has(key(x, y));
+  // you enter a house only by walking up into it from its doorstep
+  const canStep = (fx, fy, x, y) => HOUSES.has(key(x, y)) ? (fx === x && fy === y + 1) : walkable(x, y) && !HOUSES.has(key(x, y));
+  const free = (x, y) => walkable(x, y) || HOUSES.has(key(x, y));
   function place(id) { const n = byId[id ?? ""] || byId[""]; P.x = n.x; P.y = n.y + 1; P.px = P.x * T; P.py = P.y * T; P.dir = "down"; path = []; keys.clear(); }
   place("");
   function arrived() {
@@ -115,7 +126,7 @@ export function createWorldMap({ h, onEnter }) {
       anim++; if (P.px === tx && P.py === ty) arrived(); return;
     }
     const d = nextDir();
-    if (d) { P.dir = d; const [dx, dy] = DIRS[d]; if (free(P.x + dx, P.y + dy)) { P.x += dx; P.y += dy; moving = true; } else moving = false; }
+    if (d) { P.dir = d; const [dx, dy] = DIRS[d]; if (canStep(P.x, P.y, P.x + dx, P.y + dy)) { P.x += dx; P.y += dy; moving = true; } else moving = false; }
     else moving = false;
   }
   function draw(t) {
@@ -148,14 +159,14 @@ export function createWorldMap({ h, onEnter }) {
     if (!free(gx, gy)) return null; // a path tile, or the house you tapped
     const prev = new Map([[key(P.x, P.y), null]]), q = [[P.x, P.y]];
     while (q.length) { const [x, y] = q.shift(); if (x === gx && y === gy) break;
-      for (const [dx, dy] of Object.values(DIRS)) { const nx = x + dx, ny = y + dy, ok = PATH.has(key(nx, ny)) || (nx === gx && ny === gy);
+      for (const [dx, dy] of Object.values(DIRS)) { const nx = x + dx, ny = y + dy, ok = canStep(x, y, nx, ny) && (!HOUSES.has(key(nx, ny)) || (nx === gx && ny === gy));
         if (ok && !prev.has(key(nx, ny))) { prev.set(key(nx, ny), [x, y]); q.push([nx, ny]); } } }
     if (!prev.has(key(gx, gy))) return null;
     const out = []; let c = [gx, gy]; while (c && !(c[0] === P.x && c[1] === P.y)) { out.unshift(c); c = prev.get(key(c[0], c[1])); }
     return out;
   }
   const tile = (e) => { const r = cv.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * W), Math.floor((e.clientY - r.top) / r.height * H)]; };
-  const nodeAt = ([gx, gy]) => NODES.find((n) => Math.abs(n.x - gx) <= 1 && gy >= n.y - 2 && gy <= n.y + 1);
+  const nodeAt = ([gx, gy]) => NODES.find((n) => Math.abs(n.x - gx) <= 1 && gy >= n.y - 2 && gy <= n.y);
   cv.addEventListener("pointerdown", (e) => { // tap a building to walk to its door, or a path tile to walk there
     const t = tile(e), n = nodeAt(t), goal = n ? [n.x, n.y] : t;
     const out = routeTo(goal[0], goal[1]); if (out) path = out;
