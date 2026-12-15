@@ -315,8 +315,11 @@ export function createHuntMap({ onEncounter, h }) {
     if(st.ballPos)tool(c,st.ballPos.x,st.ballPos.y,8,st.kind,st.ballPos.rot);
     if(st.stars)for(let i=0;i<5;i++){const a=i*1.256+age/300,rr=18+((t-st.stars)/20%10);c.fillStyle="#ffe066";c.fillRect(ex+Math.cos(a)*rr,80+Math.sin(a)*rr*.5,3,3)}
     c.globalAlpha=Math.min(1,Math.max(0,(age-400)/300));
-    box(c,14,14,160,40);c.fillStyle="#1a1c2c";c.font=FONT(8);c.fillText(st.name.toUpperCase().slice(0,15),22,30);
-    c.fillText("Lv"+st.level,136,30);c.font=FONT(7);c.fillStyle="#5a6178";c.fillText(st.sub.toUpperCase(),22,46);
+    c.font=FONT(8);const nameW=c.measureText(st.name.toUpperCase()).width,lvW=c.measureText("Lv"+st.level).width;
+    c.font=FONT(6);const subW=c.measureText(st.sub.toUpperCase()).width;
+    const bw=Math.min(FW-28,Math.max(150,nameW+lvW+34,subW+20));
+    box(c,14,14,bw,40);c.fillStyle="#1a1c2c";c.font=FONT(8);c.fillText(st.name.toUpperCase(),22,30);
+    c.fillText("Lv"+st.level,14+bw-8-lvW,30);c.font=FONT(6);c.fillStyle="#5a6178";c.fillText(st.sub.toUpperCase(),22,46);
     box(c,218,150,152,40);c.fillStyle="#1a1c2c";c.font=FONT(8);c.fillText("TESTER",226,166);
     for(let i=0;i<3;i++){c.fillStyle=i<tries?"#a6e22e":"#c9ccd6";c.beginPath();c.arc(234+i*14,180,4,0,7);c.fill();c.strokeStyle="#1a1c2c";c.stroke()}
     c.fillStyle="#5a6178";c.font=FONT(7);c.fillText("TENTATIVI",280,183);c.globalAlpha=1;
@@ -325,6 +328,7 @@ export function createHuntMap({ onEncounter, h }) {
     if (!wrap.isConnected && wrap.dataset.mounted) { alive = false; unbind(); return; }
     if (wrap.isConnected) wrap.dataset.mounted = "1";
     update(); drawMap(t);
+    hud.hidden = !!scene;
     if (scene) drawScene(t); else if (swarm) drawSwarm(t);
     if (alive) requestAnimationFrame(frame);
   }

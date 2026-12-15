@@ -21,6 +21,7 @@ export function huntView() {
     if (busy) return;
     busy = true; search.disabled = true;
     stage.dataset.status = ""; stage.dataset.encounterId = "";
+    stage.classList.remove("console");
     stage.replaceChildren(h("p", { class: "muted" }, "Qualcosa si muove nell'erba…"));
     try {
       const [enc] = await Promise.all([
@@ -46,6 +47,7 @@ export function huntView() {
 }
 
 function drawSwarm(stage, enc) {
+  stage.classList.remove("console");
   stage.dataset.status = "SWARM";
   stage.dataset.encounterId = "";
   const bugs = Array.from({ length: 14 }, (_, i) => h("div", { class: "swarm-bug",
@@ -68,8 +70,8 @@ function drawEncounter(stage, enc, map) {
   };
   const art = h("div", { class: "art", id: "encounter-art", testid: "encounter-art" }, sprite(enc.species, { size: 160 }));
   const pct = { net: enc.catch_chance.net, debugger: enc.catch_chance.net * 1.5 };
-  const balls = [["net", "Rete"], ["debugger", "Debugger"]].map(([ball, label]) =>
-    h("button", { type: "button", class: "btn btn-primary ball", id: `catch-${ball}`, testid: `catch-${ball}`, "data-ball": ball },
+  const balls = [["net", "Rete"], ["debugger", "Debugger"]].map(([ball, label], i) =>
+    h("button", { type: "button", class: "btn btn-primary ball", id: `catch-${ball}`, testid: `catch-${ball}`, "data-ball": ball, title: `Tasto ${i + 1}` },
       `${label} (${Math.round(pct[ball] * 100)}%)`));
   const setEnabled = (on) => balls.forEach((b) => { b.disabled = !on; });
   const leave = h("button", { type: "button", class: "btn btn-ghost", id: "encounter-leave", testid: "encounter-leave" }, "Torna alla mappa");
@@ -81,12 +83,13 @@ function drawEncounter(stage, enc, map) {
     try {
       const res = await api(`/encounters/${enc.id}/catch`, { method: "POST", body: { ball: button.dataset.ball } });
       state = { ...state, attempts: state.attempts + 1, attempts_left: res.attempts_left, status: res.status };
-      message.textContent = res.message;
       showAttempts();
       stage.dataset.status = res.status;
+      message.textContent = `Lanci ${button.dataset.ball === "net" ? "la Rete" : "il Debugger"}…`;
+      await map.throw(button.dataset.ball, res); // the outcome is told after the shakes, as in the classics
+      message.textContent = res.message;
       if (res.caught) { art.classList.add("caught"); toast(res.message, "ok"); }
       else if (res.status === "FLED") art.classList.add("fled");
-      await map.throw(button.dataset.ball, res);
       if (res.status === "OPEN") setEnabled(true);
       else { leave.disabled = true; setTimeout(() => map.close(enc.id), 900); } // caught or fled: back to the map
     } catch (err) {
@@ -102,12 +105,25 @@ function drawEncounter(stage, enc, map) {
   stage.dataset.encounterId = enc.id;
   map.showScene(enc, `${TYPE_LABEL[enc.species.type] || enc.species.type} · ${RARITY_LABEL[enc.species.rarity] || enc.species.rarity}`);
   showAttempts();
+  // Under the scene, like the classics: the dialog box on the left, the actions on the right.
+  stage.classList.add("console");
   stage.replaceChildren(
-    art,
-    h("h2", { class: "encounter-name", id: "encounter-name", testid: "encounter-name" }, enc.species.name,
-      h("small", { id: "encounter-level", testid: "encounter-level" }, ` Lv. ${enc.level}`)),
-    h("div", { class: "tags" }, typeTag(enc.species.type), rarityTag(enc.species.rarity)),
-    message, attempts,
-    h("div", { class: "actions" }, balls, leave),
-    h("p", { class: "muted small", id: "encounter-seed-used", testid: "encounter-seed-used" }, `seed di questo incontro: ${enc.seed}`));
+    // name, level, type and rarity are drawn on the scene; kept here too (off-screen) for readers and scripts
+    h("div", { class: "sr-only" }, art,
+      h("h2", { class: "encounter-name", id: "encounter-name", testid: "encounter-name" }, enc.species.name,
+        h("small", { id: "encounter-level", testid: "encounter-level" }, ` Lv. ${enc.level}`)),
+      h("div", { class: "tags" }, typeTag(enc.species.type), rarityTag(enc.species.rarity))),
+    h("div", { class: "say" }, message,
+      h("div", { class: "say-meta" }, attempts,
+        h("span", { class: "muted small", id: "encounter-seed-used", testid: "encounter-seed-used" }, `seed di questo incontro: ${enc.seed}`))),
+    h("div", { class: "actions console-actions" }, balls, leave));
+  // Keys while the scene is open: 1 = Rete, 2 = Debugger, Esc = back to the map
+  const onKey = (e) => {
+    if (!stage.isConnected || stage.dataset.encounterId !== enc.id) { removeEventListener("keydown", onKey); return; }
+    if (e.target.closest?.("input, textarea, select")) return;
+    const target = { "1": balls[0], "2": balls[1], escape: leave }[e.key.toLowerCase()];
+    if (target && !target.disabled) { e.preventDefault(); target.click(); }
+  };
+  addEventListener("keydown", onKey);
+  stage.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
