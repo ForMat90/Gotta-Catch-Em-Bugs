@@ -1,3 +1,4 @@
+import { screenshotButton, screenshotField } from "./shot.js";
 import { api, session } from "../api.js";
 import { field, fmtTime, h, input, page, select, toast, SQUAD_LABEL } from "../ui.js";
 
@@ -25,6 +26,7 @@ export async function reportView() {
   const testName = input("report-test-name", { placeholder: "es. tests/ui/battle.spec.js › HP mai negativi" });
   const link = input("report-link", { type: "url", placeholder: "https://github.com/.../actions/runs/..." });
   const asSquad = select("report-squad", Object.entries(SQUAD_LABEL));
+  const shot = screenshotField();
   const result = h("div", { id: "report-result", testid: "report-result", "aria-live": "polite" });
   const list = h("tbody", { id: "report-list", testid: "report-list" });
 
@@ -32,14 +34,14 @@ export async function reportView() {
     const rows = await api("/reports");
     list.replaceChildren(...rows.map((r) => h("tr", { testid: `report-${r.id}`, "data-status": r.status },
       h("td", {}, fmtTime(r.created_at)), h("td", {}, `Fase ${r.phase}`), h("td", {}, r.section_name), h("td", {}, h("code", {}, r.rule)),
-      h("td", {}, r.title), h("td", {}, r.trainer_name), h("td", {}, STATUS[r.status] || r.status), h("td", {}, r.points > 0 ? `+${r.points}` : r.points))));
+      h("td", {}, r.title, " ", screenshotButton(r)), h("td", {}, r.trainer_name), h("td", {}, STATUS[r.status] || r.status), h("td", {}, r.points > 0 ? `+${r.points}` : r.points))));
   };
 
   const form = h("form", { class: "card form form-wide", id: "report-form", testid: "report-form", novalidate: true },
     isAdmin ? [h("p", { class: "card notice", id: "admin-test-notice" }, "🛠️ Sei l'admin: puoi provare le segnalazioni a nome di una squadra. Punti ed esiti sono veri: quando hai finito le prove, vai su Admin → \"Azzera la gara\"."),
       field("Segnala a nome della squadra", asSquad)] : null,
     field("Sezione", section), field("Regola violata", rule), field("Titolo", title),
-    field("Passi per riprodurlo", steps), field("Risultato atteso", expected), field("Risultato ottenuto", actual),
+    field("Passi per riprodurlo", steps), field("Risultato atteso", expected), field("Risultato ottenuto", actual), field("Screenshot", shot.el),
     phase === 2 ? [field("Nome del test automatico", testName), field("Link alla pipeline o al report", link)] : null,
     h("button", { type: "submit", class: "btn btn-primary", id: "report-submit", testid: "report-submit", disabled: ![1, 2].includes(phase) },
       phase === 2 ? "Invia la prova" : "Segnala il bug"),
@@ -51,7 +53,8 @@ export async function reportView() {
     try {
       const res = await api("/reports", { method: "POST", body: {
         section: section.value, rule: rule.value, title: title.value, steps: steps.value, expected: expected.value, actual: actual.value,
-        test_name: phase === 2 ? testName.value : null, link: phase === 2 ? link.value : null, squad: isAdmin ? asSquad.value : null } });
+        test_name: phase === 2 ? testName.value : null, link: phase === 2 ? link.value : null, squad: isAdmin ? asSquad.value : null, screenshot: shot.value() } });
+      shot.clear();
       result.replaceChildren(h("p", { class: `message status-${res.status.toLowerCase()}`, testid: "report-message", "data-status": res.status }, res.message));
       toast(res.message, res.points > 0 || res.status === "PENDING" ? "ok" : "error");
       await refresh();

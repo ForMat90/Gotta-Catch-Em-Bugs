@@ -42,7 +42,7 @@ Ogni giorno in tre finestre: **10:30–11:00, 14:00–14:30 e 16:30–17:00** (o
 1. Un bug è valido se viola una delle **Regole** o se è evidente a chiunque.
 2. I test di carico si preparano sulla **copia locale**. Sul sito online solo run brevi e leggere (massimo **10 utenti virtuali**, massimo **2 minuti**), avvisando prima le altre squadre. Se il sito non regge, pazienza.
 3. Non si cancellano i dati degli altri giocatori di proposito.
-4. Ogni segnalazione ha i passi per riprodurla e, nella Fase 2, il test che la dimostra.
+4. Ogni segnalazione ha i passi per riprodurla e, nella Fase 2, il test che la dimostra. Puoi allegare uno screenshot (anche incollandolo con Ctrl+V): aiuta il TL a capire subito il bug.
 5. Niente soffiate tra squadre.
 6. In caso di dubbio decide l'organizzatore, e la sua parola è definitiva.
 

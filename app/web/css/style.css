@@ -301,15 +301,39 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 #encounter-stage { min-height: 0; }
 /* the capture console right under the scene, like the classics */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-#encounter-stage { max-width: min(100%, calc(62vh * 1.714)); margin: -10px auto 0; }
-#encounter-stage.console { position: relative; display: flex; flex-direction: row; flex-wrap: wrap; gap: 14px; align-items: stretch; justify-content: stretch;
+#encounter-stage, #legendary-console { max-width: min(100%, calc(62vh * 1.714)); margin: -10px auto 0; }
+.stage[hidden] { display: none !important; }
+#legendary-console { margin-bottom: 16px; }
+.stage.console { position: relative; display: flex; flex-direction: row; flex-wrap: wrap; gap: 14px; align-items: stretch; justify-content: stretch;
   text-align: left; min-height: 0; background: #0f1526; border: 1px solid var(--border, #2a3558); border-top: 3px solid #fff;
   border-radius: 0 0 16px 16px; padding: 14px; }
-#encounter-stage.console .say { flex: 1 1 300px; background: #fff; color: #1a1c2c; border: 4px solid #1a1c2c; outline: 3px solid #fff;
+.stage.console .say { flex: 1 1 300px; background: #fff; color: #1a1c2c; border: 4px solid #1a1c2c; outline: 3px solid #fff;
   border-radius: 6px; padding: 12px 14px; min-height: 84px; }
-#encounter-stage.console .say .message { font: 12px/1.9 "Press Start 2P", monospace; margin: 0; color: #1a1c2c; }
-#encounter-stage.console .say-meta { display: flex; flex-wrap: wrap; gap: .3rem .8rem; margin-top: 6px; font-size: 12px; }
-#encounter-stage.console .say-meta, #encounter-stage.console .say-meta * { color: #5a6178; margin: 0; }
+.stage.console .say .message { font: 12px/1.9 "Press Start 2P", monospace; margin: 0; color: #1a1c2c; }
+.stage.console .say-meta { display: flex; flex-wrap: wrap; gap: .3rem .8rem; margin-top: 6px; font-size: 12px; }
+.stage.console .say-meta, .stage.console .say-meta * { color: #5a6178; margin: 0; }
 .console-actions { flex: 1 1 280px; display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 !important; }
 .console-actions .btn { font-family: var(--mono); }
 .console-actions .btn-ghost { grid-column: 1 / -1; }
+
+/* screenshots in bug reports */
+.shot-field input[type=file] { padding: .5rem; }
+.shot-preview { display: flex; gap: .6rem; align-items: flex-start; flex-wrap: wrap; margin-top: .4rem; }
+.shot-preview img { max-width: min(100%, 360px); max-height: 220px; border: 1px solid var(--border, #2a3558); border-radius: 8px; }
+.btn.small { padding: .25rem .6rem; font-size: .8rem; min-height: 0; }
+.shot-lightbox { position: fixed; inset: 0; z-index: 100; background: #000c; display: flex; flex-direction: column; gap: 12px;
+  align-items: center; justify-content: center; padding: 20px; }
+.shot-lightbox img { max-width: 100%; max-height: 82vh; border-radius: 8px; box-shadow: 0 10px 40px #000; }
+.huntmap-swarm { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center;
+  flex-wrap: wrap; justify-content: center; width: min(92%, 640px); }
+.huntmap-say { flex: 1 1 260px; margin: 0; background: #fff; color: #1a1c2c; border: 4px solid #1a1c2c; outline: 3px solid #fff;
+  border-radius: 6px; padding: 10px 14px; font: 11px/1.8 "Press Start 2P", monospace; }
+
+/* Heisenbug by the cave, over the map */
+.cave-banner { position: absolute; left: 61%; top: 1.5%; display: flex; flex-direction: column; align-items: center; pointer-events: none;
+  background: #120e18cc; border: 2px solid var(--pink, #f472b6); border-radius: 10px; padding: 4px 10px 2px; }
+.cave-banner[hidden] { display: none; }
+.cave-banner[data-open=false] { opacity: .75; filter: saturate(.6); }
+.cave-banner .legendary-art { height: clamp(22px, 4vw, 40px); }
+.cave-banner .legendary-art svg { width: clamp(40px, 7.5vw, 76px); height: clamp(40px, 7.5vw, 76px); }
+.cave-banner h2 { margin: 0; font: clamp(8px, 1.2vw, 12px)/1.6 "Press Start 2P", monospace; color: #fff; }

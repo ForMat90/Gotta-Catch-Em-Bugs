@@ -21,14 +21,17 @@ export function huntView() {
     if (busy) return;
     busy = true; search.disabled = true;
     stage.dataset.status = ""; stage.dataset.encounterId = "";
-    stage.classList.remove("console");
+    stage.classList.remove("console"); stage.hidden = false;
     stage.replaceChildren(h("p", { class: "muted" }, "Qualcosa si muove nell'erba…"));
     try {
       const [enc] = await Promise.all([
         api("/encounters", { method: "POST", body: { type: zone.value || null, seed: seed.value.trim() || null } }),
         map.intro(),
       ]);
-      if (enc.status === "SWARM") { map.swarm(); drawSwarm(stage, enc); }
+      if (enc.status === "SWARM") {
+        drawSwarm(stage, enc);
+        map.swarm(enc.message, () => { stage.dataset.status = ""; stage.hidden = false; stage.replaceChildren(h("p", { class: "muted" }, "Bug scacciati. L'erba alta si muove di nuovo…")); });
+      }
       else drawEncounter(stage, enc, map);
     } catch (err) {
       map.close();
@@ -47,14 +50,12 @@ export function huntView() {
 }
 
 function drawSwarm(stage, enc) {
+  // The swarm is drawn over the map (it stays there until "Scaccia i bug"); here only what scripts read.
   stage.classList.remove("console");
   stage.dataset.status = "SWARM";
   stage.dataset.encounterId = "";
-  const bugs = Array.from({ length: 14 }, (_, i) => h("div", { class: "swarm-bug",
-    style: { left: `${3 + i * 6.8}%`, top: `${8 + ((i * 37) % 62)}%`, animationDelay: `${-i * 0.07}s` } },
-    sprite({ ...enc.species, color: ["#e11d48", "#f59e0b", "#a855f7", "#22c55e"][i % 4] }, { size: 70 }),
-    h("span", { class: "swarm-say" }, "Ci hai beccato!")));
-  stage.replaceChildren(h("div", { class: "swarm", id: "swarm", testid: "swarm" }, ...bugs),
+  stage.hidden = true;
+  stage.replaceChildren(
     h("h2", { class: "encounter-name", id: "encounter-name", testid: "encounter-name" }, enc.species.name),
     h("p", { class: "message", id: "catch-message", testid: "catch-message" }, enc.message));
 }

@@ -5,7 +5,9 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from .. import rules
-from ..db import get_db, sid
+import re
+
+from ..db import get_db, oid, sid
 from ..errors import GameError
 from ..security import current_trainer
 from ..services import SQUADS, now
@@ -34,6 +36,11 @@ class ReportIn(BaseModel):
     test_name: str | None = Field(default=None, max_length=200, description="Fase 2: nome del test automatico")
     link: str | None = Field(default=None, max_length=500, description="Fase 2: link alla pipeline o al report")
     squad: str | None = Field(default=None, description="Solo per l'admin, per le prove: la squadra a nome della quale segnalare")
+    screenshot: str | None = Field(default=None, max_length=1_400_000,
+                                   description="Facoltativo: uno screenshot come data URL (PNG, JPEG o WebP, circa 1 MB al massimo)")
+
+
+SCREENSHOT_RE = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")
 
 
 def report_out(r: dict) -> dict:
@@ -75,12 +82,15 @@ def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> d
     if phase == 2 and (not body.test_name or not body.link):
         raise GameError(422, "PROOF_REQUIRED", "Nella Fase 2 servono il nome del test e il link alla pipeline o al report.")
 
+    if body.screenshot and not SCREENSHOT_RE.match(body.screenshot):
+        raise GameError(422, "INVALID_SCREENSHOT", "Lo screenshot deve essere un'immagine PNG, JPEG o WebP.")
+
     fp = rules.fingerprint(section, code)
     kind = rules.classify(section, code)
     report = {"phase": phase, "squad": squad, "trainer_id": trainer["_id"], "trainer_name": trainer["name"],
               "section": section, "rule": code, "title": body.title, "steps": body.steps, "expected": body.expected,
               "actual": body.actual, "test_name": body.test_name, "link": body.link, "fingerprint": fp,
-              "created_at": now()}
+              "has_screenshot": bool(body.screenshot), "created_at": now()}
 
     if kind is None:
         report.update(status="WRONG", points=WRONG_POINTS, message="Non è un bug valido per questa sezione e regola: -2 punti.")
@@ -107,7 +117,21 @@ def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> d
         report.update(status="PENDING", points=0, value=PROOF_POINTS[kind],
                       message=f"Prova ricevuta: il TL la verifica e, se è valida, assegna {PROOF_POINTS[kind]} punti.")
     report["_id"] = db.reports.insert_one(report)
+    if body.screenshot:  # kept apart, so the report lists stay light
+        db.report_images.insert_one({"report_id": report["_id"], "data": body.screenshot, "created_at": now()})
     return report_out(report)
+
+
+@router.get("/reports/{report_id}/screenshot", summary="Lo screenshot di una segnalazione (della tua squadra, o tutte per l'admin)")
+def report_screenshot(report_id: str, trainer: dict = Depends(current_trainer)) -> dict:
+    db = get_db()
+    r = db.reports.find_one({"_id": oid(report_id, "REPORT")})
+    if not r or (trainer.get("role") != "admin" and r.get("squad") != trainer.get("squad")):
+        raise GameError(404, "REPORT_NOT_FOUND", "Segnalazione non trovata.")
+    img = db.report_images.find_one({"report_id": r["_id"]})
+    if not img:
+        raise GameError(404, "NO_SCREENSHOT", "Questa segnalazione non ha uno screenshot.")
+    return {"id": sid(r["_id"]), "data": img["data"]}
 
 
 @router.get("/reports", summary="Le segnalazioni della tua squadra")

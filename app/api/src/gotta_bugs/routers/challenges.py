@@ -203,7 +203,8 @@ def fight_mission(mission_id: str, body: MissionFightIn, trainer: dict = Depends
     first = mission_id not in trainer.get("missions_done", [])
     debut = mission_id not in trainer.get("missions_tried", [])
     # Frank's first match is a set-up: he brings his best Deadlock and always wins.
-    level = m["first_level"] if debut else m["level"]
+    # Always stronger than you, whatever your level (so even a Lv. 100 team loses the first time).
+    level = max(m["first_level"], level_of(mine) + 20) if debut else m["level"]  # he cheats: may go past Lv. 100
     won, turns, log = _fight(mine, data.BUGDEX[m["species_id"]], level, f"{mission_id}:{mine['_id']}:{now().timestamp()}")
     if debut:
         for _ in range(20):
@@ -212,9 +213,14 @@ def fight_mission(mission_id: str, body: MissionFightIn, trainer: dict = Depends
             won, turns, log = _fight(mine, data.BUGDEX[m["species_id"]], level, f"{mission_id}:{mine['_id']}:{now().timestamp()}:{_}")
         get_db().trainers.update_one({"_id": trainer["_id"]}, {"$addToSet": {"missions_tried": mission_id}})
     db = get_db()
+    if not first:
+        # Already completed: you can play again for fun, but no XP, points or wins (no farming on an easy Frank).
+        return {"mission": m["id"], "won": won, "turns": turns, "log": log, "rematch": False, "xp_gained": 0,
+                "message": (f"Hai battuto di nuovo {m['name']}, ma la missione è già completata: niente XP né punti."
+                            if won else f"{m['name']} ti ha battuto. La missione è già completata: niente XP né punti.")}
     add_team_xp(trainer, data.XP_PER_WIN if won else data.XP_PER_LOSS)
     if won:
-        add_points(trainer["_id"], m["reward_points"] if first else 0, wins=1)
+        add_points(trainer["_id"], m["reward_points"], wins=1)
         db.trainers.update_one({"_id": trainer["_id"]}, {"$addToSet": {"missions_done": mission_id}})
     else:
         add_points(trainer["_id"], losses=1)

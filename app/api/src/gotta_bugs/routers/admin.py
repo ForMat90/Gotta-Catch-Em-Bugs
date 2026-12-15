@@ -158,6 +158,7 @@ def reset_game() -> dict:
 def reset_contest() -> dict:
     db = get_db()
     db.reports.delete_many({})
+    db.report_images.delete_many({})
     db.claims.delete_many({})
     db.settings.delete_one({"_id": "contest"})
     return {"status": "reset"}

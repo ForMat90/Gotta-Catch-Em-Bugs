@@ -1,3 +1,4 @@
+import { screenshotButton } from "./shot.js";
 import { api } from "../api.js";
 import { fmtTime, h, page, toast, SQUAD_LABEL } from "../ui.js";
 
@@ -60,7 +61,7 @@ export async function adminView() {
         h("button", { type: "button", class: "btn btn-primary", id: "admin-save", onclick: save }, "Salva")),
       h("section", { class: "card" }, h("h2", {}, `Prove da verificare (${pending.length})`),
         pending.length ? h("table", { class: "table" }, h("tbody", {}, pending.map((r) => h("tr", {},
-          h("td", {}, fmtTime(r.created_at)), h("td", {}, SQUAD_LABEL[r.squad]), h("td", {}, `${r.section}:${r.rule}`), h("td", {}, r.title),
+          h("td", {}, fmtTime(r.created_at)), h("td", {}, SQUAD_LABEL[r.squad]), h("td", {}, `${r.section}:${r.rule}`), h("td", {}, r.title, " ", screenshotButton(r)),
           h("td", {}, r.test_name), h("td", {}, h("a", { href: r.link, target: "_blank", rel: "noopener" }, "link")), h("td", {}, `+${r.value}`),
           h("td", {}, h("button", { type: "button", class: "btn btn-primary", onclick: decide(r.id, "approve") }, "Approva"), " ",
             h("button", { type: "button", class: "btn btn-ghost", onclick: decide(r.id, "reject") }, "Respingi"))))))
@@ -69,7 +70,7 @@ export async function adminView() {
         h("p", { class: "muted small" }, "Il sito conferma in automatico sezione e regola. Leggi la descrizione: se non corrisponde al bug, annulla la segnalazione (-2 punti alla squadra e il bug torna libero per gli altri)."),
         confirmed.length ? h("table", { class: "table", id: "admin-confirmed", testid: "admin-confirmed" }, h("tbody", {}, confirmed.map((r) => h("tr", {},
           h("td", {}, fmtTime(r.created_at)), h("td", {}, SQUAD_LABEL[r.squad]), h("td", {}, `${r.section}:${r.rule}`),
-          h("td", {}, h("strong", {}, r.title), h("div", { class: "muted small pre" }, [r.steps, r.expected && `Atteso: ${r.expected}`, r.actual && `Ottenuto: ${r.actual}`].filter(Boolean).join("\n"))),
+          h("td", {}, h("strong", {}, r.title), " ", screenshotButton(r), h("div", { class: "muted small pre" }, [r.steps, r.expected && `Atteso: ${r.expected}`, r.actual && `Ottenuto: ${r.actual}`].filter(Boolean).join("\n"))),
           h("td", {}, `+${r.points}`),
           h("td", {}, h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", onclick: decide(r.id, "revoke") }, "Annulla"))))))
           : h("p", { class: "muted" }, "Nessun bug confermato.")),

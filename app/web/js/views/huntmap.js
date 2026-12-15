@@ -8,6 +8,7 @@ const ZONES = {
   logica:      {name:"LOGICA", accent:"#b794ff", floor:["#2b2540","#2f2946"], detail:"#3f3760", dark:"#17131f"},
   interfaccia: {name:"INTERFACCIA", accent:"#ff6b9a", floor:["#1d2742","#202b48"], detail:"#2c3a62", dark:"#11182c"},
   concorrenza: {name:"CONCORRENZA", accent:"#34d399", floor:["#0c1f24","#0e2429"], detail:"#17414a", dark:"#061215"},
+  grotta:      {name:"GROTTA", accent:"#f472b6", floor:["#2a2433","#2d2737"], detail:"#3b3347", dark:"#120e18"},
   caos:        {name:"CAOS", accent:"#ff5a36", floor:["#1a0b0b","#1f0d0c"], detail:"#4a1612", dark:"#0d0505"},
 };
 
@@ -17,6 +18,14 @@ const hash = (x,y,s=0)=>{let h=x*374761393+y*668265263+s*982451653;h=(h^h>>>13)*
 
 /* map: 0 floor, 1 tall grass, 2 obstacle */
 function buildMap(key){
+  if(key==="grotta"){ // a rocky clearing with the cave at the top (tiles 3)
+    const m=Array.from({length:H},()=>Array(W).fill(0));
+    for(let x=0;x<W;x++){m[0][x]=2;m[1][x]=2;m[H-1][x]=2}
+    for(let y=0;y<H;y++){m[y][0]=2;m[y][W-1]=2}
+    m[1][11]=3;m[1][12]=3;
+    for(const [x,y] of [[4,4],[5,4],[7,7],[16,5],[18,8],[19,8],[3,9],[14,10],[9,4],[20,3],[6,11],[17,11]])m[y][x]=2;
+    return m;
+  }
   const r = mulberry([...key].reduce((a,c)=>a*31+c.charCodeAt(0),7));
   const m = Array.from({length:H},()=>Array(W).fill(0));
   for(let x=0;x<W;x++){m[0][x]=2;m[H-1][x]=2}
@@ -61,6 +70,10 @@ function drawFloor(c,x,y){
   }else if(zoneKey==="concorrenza"){
     px(c,X+3,Y,1,T,Z.detail);px(c,X+11,Y,1,T,Z.detail);
     if(n>.85)px(c,X+2,Y+6,3,3,"#34d399");
+  }else if(zoneKey==="grotta"){
+    if(n<.3)px(c,X+3+(n*20|0)%8,Y+9,2,1,Z.detail);
+    if(n>.85){px(c,X+8,Y+5,3,2,"#4a405a");px(c,X+9,Y+4,1,1,"#5b5070")}
+    if(y>=6&&y<=8&&x>=10&&x<=13)px(c,X,Y,T,T,"#332b40");
   }else if(zoneKey==="caos"){
     if(n<.3){px(c,X+2,Y+8,6,1,Z.detail);px(c,X+7,Y+8,1,5,Z.detail);px(c,X+7,Y+12,7,1,Z.detail)}
     if(n>.9){px(c,X+5,Y+4,3,1,"#3a0f0b");px(c,X+7,Y+5,2,1,"#3a0f0b");px(c,X+9,Y+6,3,1,"#3a0f0b")}
@@ -91,6 +104,9 @@ function drawObstacle(c,x,y){
   }else if(zoneKey==="concorrenza"){ // padlock (mutex)
     px(c,X+4,Y+2,8,2,"#9aa5b8");px(c,X+4,Y+2,2,6,"#9aa5b8");px(c,X+10,Y+2,2,6,"#9aa5b8");
     px(c,X+2,Y+7,12,8,"#e0a526");px(c,X+2,Y+7,12,2,"#f5c542");px(c,X+7,Y+10,2,3,"#3a2a05");
+  }else if(zoneKey==="grotta"){
+    if(y<=1){px(c,X,Y,T,T,"#1c1724");px(c,X,Y+12,T,4,"#3a3148");px(c,X+(n*10|0),Y+3,3,6,"#2a2236");return}
+    px(c,X+2,Y+5,12,10,"#4a405a");px(c,X+3,Y+3,9,4,"#5b5070");px(c,X+4,Y+4,4,2,"#6d6185");px(c,X+2,Y+14,12,1,"#120e18");
   }else{
     px(c,X+2,Y+3,12,11,"#231313");px(c,X+2,Y+3,12,1,"#3d1d1a");
     px(c,X+5,Y+6,4,4,"#120808");px(c,X+9,Y+9,3,1,"#5a1a12");
@@ -110,6 +126,11 @@ function renderBG(){
     for(let x=0;x<W*T;x+=4)px(c,x,(H-1)*T+6,3,10,"#d9b44a");
   }
   for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(MAP[y][x]===2&&!(zoneKey==="memoria"&&y===H-1))drawObstacle(c,x,y);
+  if(zoneKey==="grotta"){ // the cave mouth
+    const X=10*T,Y=0;px(c,X-T,Y,6*T,2*T,"#2a2236");px(c,X,Y,4*T,2*T,"#3a3148");px(c,X+4,Y+4,4*T-8,2*T-4,"#5b5070");
+    px(c,X+10,Y+8,4*T-20,2*T-8,"#07050a");px(c,X+14,Y+6,4*T-28,4,"#07050a");
+    for(let i=0;i<6;i++)px(c,X+12+i*7,Y+8,2,3+(i%3),"#3a3148");
+  }
 }
 
 /* ---------- animated tall grass ---------- */
@@ -233,7 +254,7 @@ const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
  * The walkable map of the Hunt page. It only draws: every encounter still goes through
  * onEncounter(), i.e. the same POST /api/encounters as the "Cerca nell'erba alta" button.
  */
-export function createHuntMap({ onEncounter, h }) {
+export function createHuntMap({ onEncounter, h, cave = null }) {
   const wrap = h("div", { class: "huntmap", id: "hunt-map", testid: "hunt-map" });
   const cv = h("canvas", { width: W*T, height: H*T, class: "huntmap-map", "aria-label": "Mappa della caccia: muoviti con WASD, le frecce o toccando un punto" });
   const fx = h("canvas", { width: W*T, height: H*T, class: "huntmap-fx" });
@@ -245,6 +266,8 @@ export function createHuntMap({ onEncounter, h }) {
   ctx.imageSmoothingEnabled = false; fctx.imageSmoothingEnabled = false;
   try { document.fonts.load(FONT(8)); } catch {}
 
+  let swarmBox = null, caveState = { open: false, sign: "" }, signAt = 0;
+  const clearSwarm = () => { swarm = 0; swarmBox?.remove(); swarmBox = null; fctx.clearRect(0,0,fx.width,fx.height); };
   let keys = new Set(), path = [], locked = false, sinceEnc = 0, scene = null, swarm = 0, tries = 3, alive = true;
 
   const setHud = () => { hud.textContent = ""; hud.append(`ZONA `, h("em", {}, Z.name)); };
@@ -253,8 +276,9 @@ export function createHuntMap({ onEncounter, h }) {
     P.x = 2; P.y = H-3; P.px = P.x*T; P.py = P.y*T; P.dir = "down"; path = []; sinceEnc = 0;
     wrap.style.setProperty("--zone", Z.accent); setHud();
   }
-  const free = (x,y) => x>=0 && y>=0 && x<W && y<H && MAP[y][x] !== 2;
+  const free = (x,y) => x>=0 && y>=0 && x<W && y<H && MAP[y][x] !== 2 && (MAP[y][x] !== 3 || caveState.open);
   function arrived() {
+    if (MAP[P.y][P.x] === 3) { path = []; keys.clear(); P.y++; P.py = P.y*T; cave?.onEnter(); return; }
     if (MAP[P.y][P.x] !== 1) return;
     rustle = { x: P.x, y: P.y, t: performance.now() }; sinceEnc++;
     if (sinceEnc > 2 && Math.random() < 0.14) { sinceEnc = 0; path = []; keys.clear(); onEncounter(); }
@@ -272,7 +296,7 @@ export function createHuntMap({ onEncounter, h }) {
       anim++; if (P.px===tx && P.py===ty) arrived(); return;
     }
     const d = nextDir();
-    if (d) { P.dir = d; const [dx,dy] = DIRS[d]; if (free(P.x+dx,P.y+dy)) { P.x+=dx; P.y+=dy; moving = true; if (swarm) swarm = 0; } else moving = false; }
+    if (d) { P.dir = d; const [dx,dy] = DIRS[d]; if (free(P.x+dx,P.y+dy)) { P.x+=dx; P.y+=dy; moving = true; } else { if (MAP[P.y+dy]?.[P.x+dx] === 3) signAt = performance.now(); moving = false; } }
     else moving = false;
   }
   function playerRows() {
@@ -289,10 +313,19 @@ export function createHuntMap({ onEncounter, h }) {
     drawRows(playerRows(),P.px,P.py-2-bob,P.dir==="left");
     if (inGrass) drawGrass(P.x,P.y,t,true);
     if (zoneKey==="caos" && Math.random()<.08) px(ctx,Math.random()*W*T|0,Math.random()*H*T|0,2,2,"#ffe08a");
+    if (zoneKey==="grotta") {
+      const g=(Math.sin(t/300)+1)/2;
+      if (caveState.open) { ctx.globalAlpha=.25+.35*g; px(ctx,10*T+12,10,4*T-24,2*T-12,"#f472b6"); ctx.globalAlpha=1;
+        for (let i=0;i<8;i++) px(ctx,10*T+8+((i*13+t/30)%(4*T-16)),24-((t/20+i*9)%20),2,2,"#f9a8d4"); }
+      else for (let i=0;i<4;i++) px(ctx,10*T+6,6+i*7,4*T-12,2,i%2?"#111":"#ffd43b");
+      if (signAt && t-signAt < 2800 && caveState.sign) {
+        ctx.font=FONT(7); const msg=caveState.sign.toUpperCase(), w=Math.min(W*T-12, ctx.measureText(msg).width+16), x0=(W*T-w)/2;
+        px(ctx,x0-2,46,w+4,24,"#1a1c2c"); px(ctx,x0,48,w,20,"#f4f1e6"); ctx.fillStyle="#1a1c2c"; ctx.fillText(msg,x0+8,61,w-16);
+      }
+    }
     if (zoneKey==="rete") for (let y=1;y<H-1;y+=3) px(ctx,((t/8+y*57)%((W-2)*T))+T|0,y*T+7,3,3,"#4fd8ff");
   }
   function drawSwarm(t) { // "Ci hai beccato!": a cloud of bugs over the map
-    const age = t - swarm; if (age > 4500) { swarm = 0; fctx.clearRect(0,0,fx.width,fx.height); return; }
     fctx.clearRect(0,0,fx.width,fx.height);
     const cols=["#e11d48","#f59e0b","#a855f7","#22c55e"];
     for (let i=0;i<14;i++) pixelBug(fctx, 30+(i*26)%330+Math.sin(t/90+i)*5, 40+((i*37)%140)+Math.cos(t/70+i)*4, cols[i%4], 1, false);
@@ -303,6 +336,12 @@ export function createHuntMap({ onEncounter, h }) {
     const c=fctx,FW=fx.width,FH=fx.height,st=scene,age=t-st.t0;
     c.fillStyle=Z.dark;c.fillRect(0,0,FW,FH);
     c.fillStyle=Z.floor[0];c.fillRect(0,FH*.42,FW,FH);
+    if(st.legendary){
+      for(let i=0;i<14;i++){const x=i*29+8,hh=14+(i*37)%30;c.fillStyle="#241d2e";c.beginPath();c.moveTo(x-9,0);c.lineTo(x+9,0);c.lineTo(x,hh);c.fill()}
+      for(let i=0;i<7;i++){const x=20+i*55,y=FH*.42+6+(i*17)%30;c.fillStyle=i%2?"#f472b6":"#a78bfa";c.globalAlpha=.5+.3*Math.sin(age/350+i);
+        c.beginPath();c.moveTo(x,y-10);c.lineTo(x+4,y);c.lineTo(x,y+3);c.lineTo(x-4,y);c.fill()}
+      c.globalAlpha=1;
+    }
     for(let i=0;i<40;i++){c.fillStyle=Z.detail;c.fillRect((i*53+(age/40|0))%FW,FH*.42+((i*37)%120),i%3?2:4,2)}
     for(let i=0;i<24;i++){c.fillStyle=Z.accent;c.globalAlpha=.15+.15*Math.sin(age/400+i);c.fillRect((i*71)%FW,(i*29)%(FH*.4),2,2)}
     c.globalAlpha=1;
@@ -310,7 +349,13 @@ export function createHuntMap({ onEncounter, h }) {
     c.fillStyle=Z.detail;c.beginPath();c.ellipse(ex,92,62,14,0,0,7);c.fill();
     c.fillStyle="#0003";c.beginPath();c.ellipse(ex,94,48,9,0,0,7);c.fill();
     c.fillStyle=Z.detail;c.beginPath();c.ellipse(px0+20,206,78,16,0,0,7);c.fill();
-    if(st.bugVisible){const dx=st.runAway?(t-st.runAway)/3:0;pixelBug(c,ex+dx,58+Math.round(Math.sin(age/220)*1.5),st.color,2,st.flash&&Math.floor(age/60)%2)}
+    if(st.bugVisible){const dx=st.runAway?(t-st.runAway)/3:0,hop=Math.round(Math.sin(age/220)*1.5),fl=st.flash&&Math.floor(age/60)%2;
+      if(st.legendary){
+        c.strokeStyle="#f472b6";c.lineWidth=2;c.setLineDash([5,5]);c.lineDashOffset=-age/40;c.beginPath();c.arc(ex+dx,56,40,0,7);c.stroke();c.setLineDash([]);
+        const gl=Math.random()<.08?(Math.random()*8-4)|0:0;
+        if(gl){c.globalAlpha=.5;pixelBug(c,ex+dx+gl*2,58+hop,"#4fd8ff",2,false);c.globalAlpha=1}
+        pixelBug(c,ex+dx-gl,58+hop,st.color,2,fl);
+      } else pixelBug(c,ex+dx,58+hop,st.color,2,fl);}
     bigRows(c,UP,px0-20,138,5);
     if(st.ballPos)tool(c,st.ballPos.x,st.ballPos.y,8,st.kind,st.ballPos.rot);
     if(st.stars)for(let i=0;i<5;i++){const a=i*1.256+age/300,rr=18+((t-st.stars)/20%10);c.fillStyle="#ffe066";c.fillRect(ex+Math.cos(a)*rr,80+Math.sin(a)*rr*.5,3,3)}
@@ -321,8 +366,9 @@ export function createHuntMap({ onEncounter, h }) {
     box(c,14,14,bw,40);c.fillStyle="#1a1c2c";c.font=FONT(8);c.fillText(st.name.toUpperCase(),22,30);
     c.fillText("Lv"+st.level,14+bw-8-lvW,30);c.font=FONT(6);c.fillStyle="#5a6178";c.fillText(st.sub.toUpperCase(),22,46);
     box(c,218,150,152,40);c.fillStyle="#1a1c2c";c.font=FONT(8);c.fillText("TESTER",226,166);
-    for(let i=0;i<3;i++){c.fillStyle=i<tries?"#a6e22e":"#c9ccd6";c.beginPath();c.arc(234+i*14,180,4,0,7);c.fill();c.strokeStyle="#1a1c2c";c.stroke()}
-    c.fillStyle="#5a6178";c.font=FONT(7);c.fillText("TENTATIVI",280,183);c.globalAlpha=1;
+    const max=st.legendary?1:3;
+    for(let i=0;i<max;i++){c.fillStyle=i<tries?"#a6e22e":"#c9ccd6";c.beginPath();c.arc(234+i*14,180,4,0,7);c.fill();c.strokeStyle="#1a1c2c";c.stroke()}
+    c.fillStyle="#5a6178";c.font=FONT(7);c.fillText(st.legendary?"UN SOLO TENTATIVO":"TENTATIVI",st.legendary?250:280,183);c.globalAlpha=1;
   }
   function frame(t) {
     if (!wrap.isConnected && wrap.dataset.mounted) { alive = false; unbind(); return; }
@@ -357,15 +403,17 @@ export function createHuntMap({ onEncounter, h }) {
     ["pointerup","pointerleave","pointercancel"].forEach((ev) => b.addEventListener(ev, () => keys.delete(k)));
   });
 
-  setZone(""); requestAnimationFrame(frame);
+  if (cave) { setZone(""); zoneKey = "grotta"; Z = ZONES.grotta; MAP = buildMap("grotta"); renderBG(); P.x = 11; P.y = H-3; P.px = P.x*T; P.py = P.y*T; wrap.style.setProperty("--zone", Z.accent); setHud(); }
+  else setZone("");
+  requestAnimationFrame(frame);
 
   return {
     el: wrap,
     setZone,
-    lock() { locked = true; keys.clear(); path = []; swarm = 0; },
+    lock() { locked = true; keys.clear(); path = []; clearSwarm(); },
     /** Flashes, circuits lighting up and the screen breaking into lines (about 1.4 s). */
     async intro() {
-      locked = true; keys.clear(); path = []; swarm = 0; scene = null;
+      locked = true; keys.clear(); path = []; clearSwarm(); scene = null;
       if (reduced()) return;
       const FW = fx.width, FH = fx.height;
       const traces = Array.from({ length: 18 }, (_, i) => {
@@ -390,8 +438,11 @@ export function createHuntMap({ onEncounter, h }) {
       });
     },
     /** The capture scene for an encounter returned by the API. */
-    showScene(enc, sub) {
-      scene = { id: enc.id, t0: performance.now(), name: enc.species.name, level: enc.level, color: enc.species.color || "#a3e635", sub, bugVisible: true };
+    /** Cave mode: whether the cave is open, and the sign shown when it is not. */
+    setCave(state) { caveState = { ...caveState, ...state }; },
+    showScene(enc, sub, legendary = false) {
+      if (legendary) tries = 1;
+      scene = { legendary, id: enc.id, t0: performance.now(), name: enc.species.name, level: enc.level, color: enc.species.color || "#a3e635", sub, bugVisible: true };
     },
     setTries(n) { tries = Math.max(0, Math.min(3, Number(n) || 0)); },
     /** Plays a throw; result is the API answer to the catch. */
@@ -412,6 +463,14 @@ export function createHuntMap({ onEncounter, h }) {
     },
     /** Back to the map. */
     close(id) { if (id && scene?.id !== id) return; scene = null; locked = false; fctx.clearRect(0,0,fx.width,fx.height); },
-    swarm() { scene = null; locked = false; swarm = performance.now(); },
+    /** The swarm stays over the map (handy for a screenshot) until "Scaccia i bug". */
+    swarm(message, onClear) {
+      scene = null; locked = true; swarm = performance.now();
+      const btn = h("button", { type: "button", class: "btn btn-primary", id: "swarm-clear", testid: "swarm-clear" }, "Scaccia i bug");
+      swarmBox = h("div", { class: "huntmap-swarm", id: "swarm", testid: "swarm", role: "status" },
+        h("p", { class: "huntmap-say", id: "swarm-message" }, message), btn);
+      btn.addEventListener("click", () => { clearSwarm(); locked = false; onClear?.(); });
+      wrap.append(swarmBox); btn.focus({ preventScroll: true });
+    },
   };
 }
