@@ -32,6 +32,16 @@ function historyRows(rivals) {
 export async function challengesView() {
   let [opponents, team, missions] = await Promise.all([api("/opponents"), api("/team"), api("/missions")]);
   const resultSlot = h("div", { id: "challenge-result-slot" });
+  // After a fight the whole team gains XP: reload it and update the levels in every "your Bugmon" menu.
+  const refreshTeam = async () => {
+    team = await api("/team");
+    document.querySelectorAll("select[id^='mission-bugmon-'], select#challenge-bugmon").forEach((sel) => {
+      const fresh = teamSelect(sel.id, team);
+      const value = sel.value;
+      sel.replaceChildren(...fresh.children);
+      sel.value = value;
+    });
+  };
   const history = h("ul", { class: "list", id: "challenge-history", testid: "challenge-history" });
 
   const refreshHistory = async () => {
@@ -56,7 +66,7 @@ export async function challengesView() {
       try {
         const res = await api("/challenges", { method: "POST", body: { opponent_id: o.id, bugmon_id: pick.value } });
         resultSlot.replaceChildren(resultBox(res));
-        opponents = await api("/opponents");
+        [opponents] = await Promise.all([api("/opponents"), refreshTeam()]);
         showOpponent();
         await refreshHistory();
       } catch (err) { toast(err.message, "error"); } finally { go.disabled = false; }
@@ -74,6 +84,8 @@ export async function challengesView() {
   const missionCards = missions.map((m) => {
     const pick = teamSelect(`mission-bugmon-${m.id}`, team);
     const out = h("p", { class: "message", id: `mission-message-${m.id}`, testid: "mission-message" });
+    const infoText = (done) => `${m.bugmon.species.name} · Lv. ${m.bugmon.level} · Premio: ${m.reward_points} punti${done ? " · ✅ completata" : ""}`;
+    const info = h("p", { class: "small", id: `mission-info-${m.id}`, testid: "mission-info" }, infoText(m.completed));
     const fight = h("button", { type: "button", class: "btn btn-primary", id: `mission-fight-${m.id}`, testid: "mission-fight", disabled: !team.length }, "Combatti");
     const rematch = h("button", { type: "button", class: "btn btn-primary", id: `mission-rematch-${m.id}`, testid: "mission-rematch", hidden: true }, "Rivincita");
     fight.addEventListener("click", async () => {
@@ -81,8 +93,9 @@ export async function challengesView() {
       try {
         const res = await api(`/missions/${m.id}/fight`, { method: "POST", body: { bugmon_id: pick.value } });
         out.textContent = `${res.message} (${res.turns} turni)`;
+        if (res.won) info.textContent = infoText(true);
         if (res.rematch) { fight.hidden = true; rematch.hidden = false; }
-        await refreshHistory();
+        await Promise.all([refreshHistory(), refreshTeam()]);
       } catch (err) { toast(err.message, "error"); } finally { fight.disabled = !team.length; }
     });
     const flee = h("button", { type: "button", class: "btn btn-ghost", id: `mission-flee-${m.id}`, testid: "mission-flee" }, "Fuggi");
@@ -93,7 +106,7 @@ export async function challengesView() {
       sprite(m.bugmon.species, { size: 90 }),
       h("h3", { class: "mission-name", testid: "mission-name" }, m.name),
       h("p", { class: "muted" }, m.description),
-      h("p", { class: "small" }, `${m.bugmon.species.name} · Lv. ${m.bugmon.level} · Premio: ${m.reward_points} punti${m.completed ? " · ✅ completata" : ""}`),
+      info,
       h("div", { class: "inline" }, pick, fight, rematch, flee), out);
   });
 

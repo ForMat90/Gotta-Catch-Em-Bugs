@@ -281,3 +281,21 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 .history-row { flex-wrap: wrap; gap: .6rem; }
 .result { flex-wrap: wrap; }
 .result .rounds { flex-basis: 100%; margin: .4rem 0 0; padding-left: 1.2rem; font-size: .85rem; text-align: left; }
+
+/* ---------- Hunt: walkable pixel-art map ---------- */
+.huntmap { position: relative; border: 1px solid var(--border, #2a3558); border-radius: 16px; overflow: hidden; background: #000;
+  box-shadow: 0 0 0 6px #0f1526; margin: 12px auto 16px; --zone: #a6e22e; max-width: min(100%, calc(62vh * 1.714)); }
+.huntmap canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; }
+.huntmap-map { touch-action: none; cursor: pointer; }
+.huntmap-fx { position: absolute; inset: 0; height: 100% !important; pointer-events: none; }
+.huntmap-hud { position: absolute; left: 12px; top: 12px; font: 10px/1.6 "Press Start 2P", monospace; color: #fff; background: #000a;
+  border: 2px solid #fff; padding: 6px 10px; border-radius: 4px; pointer-events: none; }
+.huntmap-hud em { font-style: normal; color: var(--zone); }
+.huntmap-pad { position: absolute; right: 12px; bottom: 12px; display: none; grid-template-columns: repeat(3, 48px);
+  grid-template-rows: repeat(3, 48px); gap: 4px; opacity: .85; }
+.huntmap-pad button { background: #000a; border: 2px solid #fff; color: #fff; border-radius: 10px; font-size: 16px; touch-action: none; }
+.huntmap-pad button:active { background: var(--zone); color: #000; }
+.huntmap-pad .u { grid-area: 1 / 2; } .huntmap-pad .l { grid-area: 2 / 1; } .huntmap-pad .r { grid-area: 2 / 3; } .huntmap-pad .d { grid-area: 3 / 2; }
+@media (pointer: coarse) { .huntmap-pad { display: grid; } }
+.hunt-keys { flex-basis: 100%; }
+#encounter-stage { min-height: 0; }
