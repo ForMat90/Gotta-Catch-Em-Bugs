@@ -337,3 +337,17 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 .cave-banner .legendary-art { height: clamp(22px, 4vw, 40px); }
 .cave-banner .legendary-art svg { width: clamp(40px, 7.5vw, 76px); height: clamp(40px, 7.5vw, 76px); }
 .cave-banner h2 { margin: 0; font: clamp(8px, 1.2vw, 12px)/1.6 "Press Start 2P", monospace; color: #fff; }
+/* the notice board inside the cave map */
+.cave-board { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: min(94%, 760px);
+  background: #f4f1e6; color: #1a1c2c; border: 4px solid #1a1c2c; outline: 3px solid #fff; border-radius: 6px; padding: 8px 12px;
+  font-size: 12px; line-height: 1.45; }
+.cave-board[hidden] { display: none; }
+.cave-board p { margin: 0; }
+.cave-board .board-line { color: #5a6178; }
+.cave-board .board-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 4px 0; }
+.cave-board .message { font: 10px/1.7 "Press Start 2P", monospace; color: #1a1c2c; }
+.cave-board .countdown { font: 600 12px var(--mono, monospace); color: #b4236c; }
+.cave-board .winners { display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; color: #5a6178; }
+.cave-board .winners ul { display: inline-flex; gap: 8px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; color: #1a1c2c; font-weight: 600; }
+.cave-board .btn { min-height: 36px; }
+@media (max-width: 640px) { .cave-board { position: static; transform: none; width: auto; margin: 8px; } }

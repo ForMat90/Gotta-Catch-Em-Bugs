@@ -16,7 +16,6 @@ function countdown(target) {
 }
 
 export async function legendaryView() {
-  const root = h("div", { id: "legendary-root" });
   let timer = null, info = null, busy = false;
 
   // The cave map: walk in during the event to meet Heisenbug. Same API as the "Tenta la cattura" button below.
@@ -29,8 +28,10 @@ export async function legendaryView() {
   const map = createHuntMap({ h, onEncounter: () => {}, cave: { onEnter: () => enterCave() } });
   // Heisenbug waits by the cave, inside the map (only here: the card below has no picture).
   const banner = h("div", { class: "cave-banner", id: "legendary-banner", testid: "legendary-banner" });
-  map.el.append(banner);
-  const leave = () => { map.close("heisenbug"); console_.hidden = true; banner.hidden = false; };
+  // The notice board, also inside the map: windows, status, countdown, winners.
+  const board = h("div", { class: "cave-board", id: "legendary-stage", testid: "legendary-stage" });
+  map.el.append(banner, board);
+  const leave = () => { map.close("heisenbug"); console_.hidden = true; banner.hidden = false; board.hidden = false; };
   back.addEventListener("click", leave);
 
   async function enterCave() {
@@ -39,7 +40,7 @@ export async function legendaryView() {
     await map.intro();
     map.showScene({ id: "heisenbug", species: { ...info.species, color: "#f472b6" }, level: 40 }, "Concorrenza · Leggendario", true);
     say.textContent = `${info.species.name} è comparso! Appena lo guardi, cambia…`;
-    tryBtn.disabled = false; back.disabled = false; console_.hidden = false; banner.hidden = true;
+    tryBtn.disabled = false; back.disabled = false; console_.hidden = false; banner.hidden = true; board.hidden = true;
     console_.scrollIntoView({ block: "nearest", behavior: "smooth" });
     busy = false;
   }
@@ -74,25 +75,20 @@ export async function legendaryView() {
     tick();
     clearInterval(timer);
     timer = setInterval(tick, 1000);
+    // Walks to the cave by itself (handy on a phone, and for automated tests): inside, the capture scene starts.
     const button = h("button", { type: "button", class: "btn btn-primary", id: "catch-legendary", testid: "catch-legendary",
-      disabled: !info.open || info.you_attempted }, info.you_attempted ? "Tentativo già fatto" : "Tenta la cattura");
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      try {
-        const res = await attempt();
-        toast(res.message, res.caught ? "ok" : "info");
-      } catch (err) { toast(err.message, "error"); }
-      draw();
-    });
-    root.replaceChildren(h("div", { class: "card stage legendary", id: "legendary-stage", testid: "legendary-stage", "data-open": String(info.open) },
-      h("p", { class: "muted", id: "legendary-window", testid: "legendary-window" }, `Caccia all'Heisenbug, ogni giorno: ${(info.windows || [info]).map((w) => `dalle ${hhmm(w.opens_at)} alle ${hhmm(w.closes_at)}`).join(", ")}. Un tentativo a testa per ogni finestra.`),
-      status, clock, button,
+      disabled: !info.open || info.you_attempted }, info.you_attempted ? "Tentativo già fatto" : "Vai alla grotta");
+    button.addEventListener("click", () => map.goCave());
+    board.dataset.open = String(info.open);
+    board.replaceChildren(
+      h("p", { class: "board-line", id: "legendary-window", testid: "legendary-window" }, `Caccia all'Heisenbug, ogni giorno: ${(info.windows || [info]).map((w) => `dalle ${hhmm(w.opens_at)} alle ${hhmm(w.closes_at)}`).join(", ")}. Un tentativo a testa per ogni finestra.`),
+      h("div", { class: "board-row" }, h("div", {}, status, clock), button),
       h("div", { class: "winners", id: "legendary-winners", testid: "legendary-winners" },
-        h("h3", {}, "Catturato da"),
-        info.winners.length ? h("ul", {}, info.winners.map((w) => h("li", { testid: "legendary-winner" }, w))) : h("p", { class: "muted" }, "Nessuno, per ora."))));
+        h("span", {}, "Catturato da: "),
+        info.winners.length ? h("ul", {}, info.winners.map((w) => h("li", { testid: "legendary-winner" }, w))) : h("span", { class: "muted" }, "nessuno, per ora.")));
   };
   await draw();
   return { node: page("legendary", "Il leggendario",
     h("p", { class: "muted small hunt-keys" }, "Muoviti con W A S D o le frecce, oppure tocca un punto: durante l'evento la grotta si apre ed Heisenbug ti aspetta dentro."),
-    map.el, console_, root), cleanup: () => clearInterval(timer) };
+    map.el, console_), cleanup: () => clearInterval(timer) };
 }

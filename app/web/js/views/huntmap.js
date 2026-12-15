@@ -286,6 +286,7 @@ export function createHuntMap({ onEncounter, h, cave = null }) {
   function nextDir() {
     for (const k of [...keys].reverse()) if (KEYMAP[k]) return KEYMAP[k];
     if (path.length) { const [nx,ny] = path.shift(); return Object.keys(DIRS).find(d => P.x+DIRS[d][0]===nx && P.y+DIRS[d][1]===ny); }
+    if (caveAfterPath) { caveAfterPath = false; if (P.x===11 && P.y===2) return "up"; }
     return null;
   }
   function update() {
@@ -318,7 +319,7 @@ export function createHuntMap({ onEncounter, h, cave = null }) {
       if (caveState.open) { ctx.globalAlpha=.25+.35*g; px(ctx,10*T+12,10,4*T-24,2*T-12,"#f472b6"); ctx.globalAlpha=1;
         for (let i=0;i<8;i++) px(ctx,10*T+8+((i*13+t/30)%(4*T-16)),24-((t/20+i*9)%20),2,2,"#f9a8d4"); }
       else for (let i=0;i<4;i++) px(ctx,10*T+6,6+i*7,4*T-12,2,i%2?"#111":"#ffd43b");
-      if (signAt && t-signAt < 2800 && caveState.sign) {
+      if (caveState.sign && (!caveState.open || (signAt && t-signAt < 2800))) {
         ctx.font=FONT(7); const msg=caveState.sign.toUpperCase(), w=Math.min(W*T-12, ctx.measureText(msg).width+16), x0=(W*T-w)/2;
         px(ctx,x0-2,46,w+4,24,"#1a1c2c"); px(ctx,x0,48,w,20,"#f4f1e6"); ctx.fillStyle="#1a1c2c"; ctx.fillText(msg,x0+8,61,w-16);
       }
@@ -386,17 +387,26 @@ export function createHuntMap({ onEncounter, h, cave = null }) {
   const onBlur = () => keys.clear();
   addEventListener("keydown", onDown); addEventListener("keyup", onUp); addEventListener("blur", onBlur);
   function unbind() { removeEventListener("keydown", onDown); removeEventListener("keyup", onUp); removeEventListener("blur", onBlur); }
-  cv.addEventListener("pointerdown", (e) => {
-    if (locked) return; const r = cv.getBoundingClientRect();
-    const gx = Math.floor((e.clientX-r.left)/r.width*W), gy = Math.floor((e.clientY-r.top)/r.height*H);
-    if (!free(gx,gy)) return;
+  function routeTo(gx, gy) {
+    if (!free(gx,gy)) return null;
     const prev = new Map(), q = [[P.x,P.y]], k = (x,y) => x+","+y; prev.set(k(P.x,P.y), null);
     while (q.length) { const [x,y] = q.shift(); if (x===gx && y===gy) break;
       for (const [dx,dy] of Object.values(DIRS)) { const nx=x+dx, ny=y+dy; if (free(nx,ny) && !prev.has(k(nx,ny))) { prev.set(k(nx,ny),[x,y]); q.push([nx,ny]); } } }
-    if (!prev.has(k(gx,gy))) return;
+    if (!prev.has(k(gx,gy))) return null;
     const out = []; let c = [gx,gy]; while (c && !(c[0]===P.x && c[1]===P.y)) { out.unshift(c); c = prev.get(k(c[0],c[1])); }
-    path = out;
+    return out;
+  }
+  cv.addEventListener("pointerdown", (e) => {
+    if (locked) return; const r = cv.getBoundingClientRect();
+    const gx = Math.floor((e.clientX-r.left)/r.width*W), gy = Math.floor((e.clientY-r.top)/r.height*H);
+    if (MAP[gy]?.[gx] === 3) { goCave(); return; }
+    const out = routeTo(gx, gy); if (out) path = out;
   });
+  let caveAfterPath = false;
+  function goCave() { // walk in front of the cave, then one step up (in, or bump into the sign)
+    if (locked) return; const out = routeTo(11, 2); if (!out) return;
+    path = out; caveAfterPath = true; if (!out.length) { path = [[11,1]]; caveAfterPath = false; }
+  }
   pad.querySelectorAll("button").forEach((b) => {
     const k = { up:"arrowup", down:"arrowdown", left:"arrowleft", right:"arrowright" }[b.dataset.d];
     b.addEventListener("pointerdown", (e) => { e.preventDefault(); if (!locked) { keys.add(k); path = []; } });
@@ -440,6 +450,7 @@ export function createHuntMap({ onEncounter, h, cave = null }) {
     /** The capture scene for an encounter returned by the API. */
     /** Cave mode: whether the cave is open, and the sign shown when it is not. */
     setCave(state) { caveState = { ...caveState, ...state }; },
+    goCave,
     showScene(enc, sub, legendary = false) {
       if (legendary) tries = 1;
       scene = { legendary, id: enc.id, t0: performance.now(), name: enc.species.name, level: enc.level, color: enc.species.color || "#a3e635", sub, bugVisible: true };
