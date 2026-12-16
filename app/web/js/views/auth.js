@@ -9,7 +9,7 @@ export function rulebook() {
     h("p", { class: "lead" }, "Signore e signori tester, ", hl("benvenuti nell'arena!", "c-lime"),
       " Questo sito è pieno di bug, messi lì apposta. Il vostro compito è stanarli."),
     h("h3", {}, "Le squadre"),
-    h("p", {}, "3 squadre da 3 tester: ", hl("Robot Framework", "c-violet"), ", ", hl("Playwright", "c-blue"), " e ",
+    h("p", {}, "3 squadre: ", hl("Robot Framework", "c-violet"), ", ", hl("Playwright", "c-blue"), " e ",
       hl("k6 / JMeter", "c-pink"), ". Registratevi con la ", hl("mail aziendale", "c-lime"), " e scegliete la vostra squadra."),
     h("h3", {}, "Fase 1 — Caccia libera"),
     h("p", {}, "Tutti contro tutti, anche k6/JMeter: si esplora il sito ", hl("a mano", "c-lime"),

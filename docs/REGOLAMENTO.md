@@ -4,7 +4,7 @@
 
 ## Le squadre
 
-3 squadre da 3 tester: **Robot Framework**, **Playwright** e **k6 / JMeter**. Ci si registra con la **mail aziendale** e si sceglie la propria squadra.
+3 squadre: **Robot Framework**, **Playwright** e **k6 / JMeter**. Ci si registra con la **mail aziendale** e si sceglie la propria squadra.
 
 ## Fase 1 — Caccia libera (manuale, tutti contro tutti)
 

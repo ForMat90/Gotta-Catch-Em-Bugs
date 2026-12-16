@@ -178,7 +178,7 @@ def automation(squad: str | None = None, trainer: dict = Depends(current_trainer
                                  "expected": r.get("expected"), "actual": r.get("actual")})
         if r["phase"] == 1 and r["squad"] == squad and r["status"] == "CONFIRMED":
             row["found_by_you"] = True
-        if r["phase"] == 2 and r["squad"] == squad:
+        if r["phase"] == 2 and r["squad"] == squad and not (r["status"] == "DUPLICATE" and row["proof"]):  # a repeat never hides the real proof
             row["proof"] = {"id": sid(r["_id"]), "status": r["status"], "test_name": r.get("test_name"), "points": r.get("points", 0),
                             "value": r.get("value"), "message": r.get("message"), "at": r["created_at"],
                             **({"trainer_name": r.get("trainer_name")} if admin else {})}
