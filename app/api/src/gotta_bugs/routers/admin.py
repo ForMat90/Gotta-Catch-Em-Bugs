@@ -93,11 +93,16 @@ def bug_catalog() -> list[dict]:
     out = []
     for b in catalog.bugs():
         mine = [r for r in reports if r.get("fingerprint") == b["fingerprint"]]
-        claim = next((r for r in mine if r["status"] == "CONFIRMED"), None)
+        claim = next((r for r in mine if r["status"] == "CONFIRMED" and not r.get("late")), None)
         b.pop("fingerprint")
         b["found_by"] = ({"squad": claim["squad"], "squad_name": SQUADS[claim["squad"]], "title": claim["title"],
                           "steps": claim.get("steps"), "report_id": str(claim["_id"]), "at": claim["created_at"]} if claim else None)
         b["approved_for"] = sorted({SQUADS[r["squad"]] for r in mine if r["status"] == "APPROVED"})
+        # Every Phase 1 report of this bug apart from the first find: later finds (+3) and repeats (0), in order.
+        b["also_by"] = [{"squad_name": SQUADS.get(r["squad"], r["squad"]), "trainer_name": r.get("trainer_name"),
+                         "status": r["status"], "points": r.get("points", 0), "at": r["created_at"]}
+                        for r in sorted(mine, key=lambda r: r["created_at"])
+                        if r.get("phase") == 1 and r is not claim and r["status"] in ("CONFIRMED", "DUPLICATE", "REVOKED")]
         out.append(b)
     return out
 
@@ -114,7 +119,9 @@ def revoke(report_id: str) -> dict:
     update = {"status": "REVOKED", "points": -2, "decided_at": now(),
               "message": "Annullata dal TL: la descrizione non corrisponde al bug. -2 punti."}
     db.reports.update_one({"_id": r["_id"]}, {"$set": update})
-    db.claims.delete_one({"_id": r["fingerprint"]})
+    db.claims.delete_one({"_id": f"{r['fingerprint']}:{r['squad']}"})  # the squad may report it again, done properly
+    if not r.get("late"):
+        db.claims.delete_one({"_id": r["fingerprint"]})  # the first find is cancelled: the bug is free again
     r.update(update)
     return report_out(r)
 

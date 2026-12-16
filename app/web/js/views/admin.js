@@ -2,12 +2,45 @@ import { screenshotButton } from "./shot.js";
 import { api } from "../api.js";
 import { fmtTime, h, page, toast, SQUAD_LABEL } from "../ui.js";
 
+const STATUS_LABEL = { CONFIRMED: "confermato", DUPLICATE: "già segnalato", WRONG: "sbagliato", REVOKED: "annullato", LOAD: "di carico",
+  PENDING: "in attesa", APPROVED: "approvato", REJECTED: "respinto", OTHER_CATEGORY: "altra categoria" };
+
+// Every report of every squad, doubles included: who reported what, and how each squad works.
+function allReports(all, decide) {
+  const squads = ["robot", "playwright", "performance"]; // the three contest squads
+  const sum = (k) => {
+    const mine = all.filter((r) => r.squad === k), p1 = mine.filter((r) => r.phase === 1);
+    return { total: mine.length, first: p1.filter((r) => r.status === "CONFIRMED" && !r.late).length, late: p1.filter((r) => r.status === "CONFIRMED" && r.late).length,
+      dup: mine.filter((r) => r.status === "DUPLICATE").length, wrong: mine.filter((r) => r.status === "WRONG" || r.status === "REVOKED").length };
+  };
+  const filter = h("select", { class: "input", id: "admin-reports-squad", testid: "admin-reports-squad" },
+    h("option", { value: "" }, "Tutte le squadre"), squads.map((k) => h("option", { value: k }, SQUAD_LABEL[k])));
+  const body = h("tbody", {});
+  const fill = () => body.replaceChildren(...all.filter((r) => !filter.value || r.squad === filter.value).map((r) => h("tr", { testid: "admin-report-row", "data-status": r.status },
+    h("td", {}, fmtTime(r.created_at)), h("td", {}, `F${r.phase}`), h("td", {}, SQUAD_LABEL[r.squad] || r.squad), h("td", {}, r.trainer_name || "—"),
+    h("td", {}, h("code", {}, `${r.section}:${r.rule}`)), h("td", {}, r.title || "—", " ", screenshotButton(r)),
+    h("td", {}, STATUS_LABEL[r.status] || r.status, r.late ? " (dopo un'altra squadra)" : ""),
+    h("td", {}, r.status === "PENDING" ? `(+${r.value})` : `${(r.points || 0) > 0 ? "+" : ""}${r.points || 0}`),
+    h("td", {}, r.status === "CONFIRMED" ? h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", testid: "admin-report-revoke", onclick: decide(r.id, "revoke") }, "Annulla") : ""))));
+  filter.addEventListener("change", fill); fill();
+  return h("section", { class: "card", id: "admin-all-reports", testid: "admin-all-reports" },
+    h("h2", {}, `Tutte le segnalazioni (${all.length})`),
+    h("p", { class: "muted small" }, "Ogni segnalazione di ogni squadra, anche quelle che non hanno preso punti. Se una segnalazione confermata non descrive davvero il bug, premi Annulla: la squadra prende −2 al posto dei punti."),
+    h("table", { class: "table", id: "admin-squad-summary", testid: "admin-squad-summary" },
+      h("thead", {}, h("tr", {}, ["Squadra", "Segnalazioni", "Primi (+5)", "Dopo altri (+3)", "Già segnalati (0)", "Sbagliati o annullati (−2)"].map((t) => h("th", {}, t)))),
+      h("tbody", {}, squads.map((k) => { const s = sum(k); return h("tr", {}, h("td", {}, h("strong", {}, SQUAD_LABEL[k])), h("td", {}, s.total), h("td", {}, s.first), h("td", {}, s.late), h("td", {}, s.dup), h("td", {}, s.wrong)); }))),
+    h("label", { class: "field" }, "Mostra", filter),
+    h("div", { class: "table-scroll" }, h("table", { class: "table" },
+      h("thead", {}, h("tr", {}, ["Quando", "Fase", "Squadra", "Chi", "Regola", "Titolo", "Esito", "Punti", ""].map((t) => h("th", {}, t)))), body)));
+}
+
 export async function adminView() {
   const root = h("div", { id: "admin-root" });
   const draw = async () => {
     const [cfg, pending, confirmed, legendary] = await Promise.all([api("/admin/contest"), api("/admin/reports", { query: { status: "PENDING" } }),
       api("/admin/reports", { query: { status: "CONFIRMED" } }), api("/legendary")]);
     const bugs = await api("/admin/bugs");
+    const all = await api("/admin/reports");
     const kindLabel = { f: "Funzionale / visivo", c: "Carico", b: "🎁 Bonus" };
     const phase = h("select", { id: "admin-phase", name: "admin-phase", class: "input", testid: "admin-phase" },
       Object.entries(cfg.phases).map(([k, v]) => h("option", { value: k, selected: Number(k) === cfg.phase }, v)));
@@ -71,17 +104,20 @@ export async function adminView() {
         confirmed.length ? h("table", { class: "table", id: "admin-confirmed", testid: "admin-confirmed" }, h("tbody", {}, confirmed.map((r) => h("tr", {},
           h("td", {}, fmtTime(r.created_at)), h("td", {}, SQUAD_LABEL[r.squad]), h("td", {}, `${r.section}:${r.rule}`),
           h("td", {}, h("strong", {}, r.title), " ", screenshotButton(r), h("div", { class: "muted small pre" }, [r.steps, r.expected && `Atteso: ${r.expected}`, r.actual && `Ottenuto: ${r.actual}`].filter(Boolean).join("\n"))),
-          h("td", {}, `+${r.points}`),
+          h("td", {}, `+${r.points}`, r.late ? h("div", { class: "muted small" }, "già trovato da altri") : null),
           h("td", {}, h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", onclick: decide(r.id, "revoke") }, "Annulla"))))))
           : h("p", { class: "muted" }, "Nessun bug confermato.")),
+      allReports(all, decide),
       h("section", { class: "card" }, h("h2", {}, `Catalogo dei bug (${bugs.filter((b) => b.found_by).length} trovati in Fase 1)`),
         h("p", { class: "muted small" }, "Solo per te: la descrizione ufficiale di ogni bug accanto alla segnalazione della squadra che l'ha preso, per controllare che corrispondano."),
         h("table", { class: "table", id: "admin-bug-catalog", testid: "admin-bug-catalog" },
-          h("thead", {}, h("tr", {}, ["#", "Sezione · Regola", "Tipo", "Il bug", "Trovato da (Fase 1)", "Prove approvate (Fase 2)"].map((t) => h("th", {}, t)))),
+          h("thead", {}, h("tr", {}, ["#", "Sezione · Regola", "Tipo", "Il bug", "Trovato da (Fase 1)", "Segnalato anche da", "Prove approvate (Fase 2)"].map((t) => h("th", {}, t)))),
           h("tbody", {}, bugs.map((b) => h("tr", { testid: "catalog-row", "data-found": String(!!b.found_by), class: b.found_by ? "found" : "" },
             h("td", {}, b.number), h("td", {}, h("code", {}, `${b.section} · ${b.rule}`)), h("td", {}, kindLabel[b.kind]),
             h("td", {}, b.description),
             h("td", {}, b.found_by ? [h("strong", {}, b.found_by.squad_name), h("div", { class: "muted small" }, `"${b.found_by.title}"`)] : "—"),
+            h("td", {}, (b.also_by || []).length ? (b.also_by).map((a) => h("div", { class: "small" }, `${a.squad_name} · ${a.trainer_name || ""} `,
+              h("span", { class: "muted" }, `${fmtTime(a.at)} · ${STATUS_LABEL[a.status] || a.status} (${a.points > 0 ? "+" : ""}${a.points})`))) : "—"),
             h("td", {}, b.approved_for.join(", ") || "—")))))),
       h("section", { class: "card" }, h("h2", {}, "Caccia all'Heisenbug"),
         h("p", {}, `Modalità: ${legendary.mode} · ${legendary.open ? "APERTO" : "chiuso"} · evento ${legendary.event_id} · vincitori: ${legendary.winners.join(", ") || "nessuno"}`),

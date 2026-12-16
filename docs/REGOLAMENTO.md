@@ -11,7 +11,7 @@
 - Si parte dal giorno stabilito dall'organizzatore e si ha tutto il tempo che serve.
 - Tutte e tre le squadre, k6/JMeter compreso, esplorano il sito **a mano** e segnalano i bug dalla pagina **Segnala un bug**.
 - Ci sono **37 bug funzionali e visivi**, sparsi ovunque, login compreso.
-- La **prima squadra** che segnala correttamente un bug prende **5 punti**; le altre 0.
+- La **prima squadra** che segnala correttamente un bug prende **5 punti**; ogni altra squadra che lo segnala dopo prende **3 punti** (una volta per squadra). Se la stessa squadra lo segnala di nuovo: 0.
 - Una segnalazione sbagliata costa **2 punti**: niente tiri alla cieca.
 - Un bug si segnala indicando la **sezione** in cui l'hai trovato e la **regola** che viola (pagina **Regole**).
 - Il sito controlla subito sezione e regola; il TL legge titolo e passi. Se la descrizione non corrisponde al bug, il TL **annulla** la segnalazione: −2 punti e il bug torna libero per le altre squadre.
@@ -51,6 +51,7 @@ Ogni giorno in tre finestre: **10:30–11:00, 14:00–14:30 e 16:30–17:00** (o
 | Cosa | Punti |
 |---|---|
 | Fase 1: primo a segnalare un bug funzionale o visivo | +5 |
+| Fase 1: stesso bug, segnalato dopo da un'altra squadra | +3 |
 | Fase 1: segnalazione sbagliata o annullata dal TL | −2 |
 | Fase 1: bug bonus nascosto (primo a segnalarlo) | +20 |
 | Fase 2: prova automatica approvata (Robot, Playwright) | +5 |

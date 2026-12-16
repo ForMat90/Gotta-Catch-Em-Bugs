@@ -16,6 +16,7 @@ router = APIRouter(tags=["contest"])
 
 PHASES = {0: "In attesa di iniziare", 1: "Fase 1 — Caccia libera", 2: "Fase 2 — Automazione", 3: "Gara conclusa"}
 FIND_POINTS, WRONG_POINTS, HIDDEN_BONUS_POINTS = 5, -2, 20
+LATE_FIND_POINTS = 3  # Phase 1: a bug already found by another squad, found by your squad too
 PROOF_POINTS = {"f": 5, "c": 10, "b": 5}
 CATEGORY_OF_SQUAD = {"robot": "f", "playwright": "f", "performance": "c"}
 
@@ -97,17 +98,29 @@ def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> d
     elif phase == 1 and kind == "c":
         report.update(status="LOAD", points=0, message="È un bug di carico: vale nella Fase 2, per la squadra k6/JMeter.")
     elif phase == 1:
+        # Each squad scores a bug once: +5 (+20 the bonus) to the first squad, +3 to each squad that finds it after.
         try:
-            db.claims.insert_one({"_id": fp, "squad": squad, "section": section, "kind": kind, "at": now()})
-            if kind == "b":
-                report.update(status="CONFIRMED", points=HIDDEN_BONUS_POINTS,
-                              message="Hai trovato il BUG BONUS NASCOSTO! +20 punti per la tua squadra.")
-            else:
-                report.update(status="CONFIRMED", points=FIND_POINTS, message="Bug confermato! +5 punti per la tua squadra.")
+            db.claims.insert_one({"_id": f"{fp}:{squad}", "squad": squad, "at": now()})
+            mine_first = True
         except DuplicateKeyError:
-            owner = (db.claims.find_one({"_id": fp}) or {}).get("squad")
-            who = "dalla tua squadra" if owner == squad else "da un'altra squadra"
-            report.update(status="DUPLICATE", points=0, message=f"Bug già trovato {who}: 0 punti.")
+            mine_first = False
+        if not mine_first:
+            report.update(status="DUPLICATE", points=0, message="La tua squadra ha già segnalato questo bug: 0 punti.")
+        else:
+            try:
+                db.claims.insert_one({"_id": fp, "squad": squad, "section": section, "kind": kind, "at": now()})
+                if kind == "b":
+                    report.update(status="CONFIRMED", points=HIDDEN_BONUS_POINTS,
+                                  message="Hai trovato il BUG BONUS NASCOSTO! +20 punti per la tua squadra.")
+                else:
+                    report.update(status="CONFIRMED", points=FIND_POINTS, message="Bug confermato! +5 punti per la tua squadra.")
+            except DuplicateKeyError:
+                owner = (db.claims.find_one({"_id": fp}) or {}).get("squad")
+                if owner == squad:
+                    report.update(status="DUPLICATE", points=0, message="La tua squadra ha già segnalato questo bug: 0 punti.")
+                else:
+                    report.update(status="CONFIRMED", late=True, points=LATE_FIND_POINTS,
+                                  message=f"Bug confermato, ma l'ha già trovato un'altra squadra: +{LATE_FIND_POINTS} punti per la tua squadra.")
     elif CATEGORY_OF_SQUAD[squad] != ("f" if kind == "b" else kind):
         report.update(status="OTHER_CATEGORY", points=0,
                       message="È un bug valido, ma nella Fase 2 conta solo per la categoria della tua squadra.")

@@ -419,3 +419,4 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 .pw-eye { justify-self: end; margin-right: 6px; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; opacity: .6; filter: grayscale(1); }
 .pw-eye:hover, .pw-eye:focus-visible { opacity: 1; background: #ffffff10; outline: none; }
 .pw-eye.on { opacity: 1; filter: none; }
+.table-scroll { max-height: 480px; overflow: auto; }

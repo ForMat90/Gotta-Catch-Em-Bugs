@@ -20,7 +20,7 @@ export async function rulesView() {
       h("section", { class: "card", id: `rules-${s.id}`, testid: `rules-${s.id}` }, h("h2", {}, `${s.name} · ${s.id}`), ruleList(data.by_section[s.id]))),
     h("section", { class: "card" }, h("h2", {}, "Punteggio"),
       h("ul", {},
-        h("li", {}, "Fase 1 — prima segnalazione corretta di un bug funzionale o visivo: +5 punti. Già trovato da altri: 0. Segnalazione sbagliata o annullata dal TL (descrizione che non corrisponde al bug): −2."),
+        h("li", {}, "Fase 1 — prima segnalazione corretta di un bug funzionale o visivo: +5 punti. Già trovato da un'altra squadra: +3 (una volta per squadra). Già segnalato dalla tua squadra: 0. Segnalazione sbagliata o annullata dal TL (descrizione che non corrisponde al bug): −2."),
         h("li", {}, "🎁 Bug bonus nascosto (non è tra i 37): +20 punti alla prima squadra che lo segnala."),
         h("li", {}, "Fase 2 — prova automatica approvata dal TL: +5 (Robot, Playwright) o +10 per i bug di carico (k6 / JMeter)."),
         h("li", {}, "Test di carico: si preparano sulla copia locale; online solo run brevi (massimo 10 utenti virtuali, 2 minuti), avvisando le altre squadre."),

@@ -66,7 +66,7 @@ export async function reportView() {
   await refresh();
   return page("report", "Segnala un bug",
     h("div", { class: "card phase-banner", testid: "phase-banner", "data-phase": contest.phase }, `🏁 ${contest.phase_label}`),
-    phase === 1 ? h("p", { class: "muted" }, "Fase 1: la prima squadra che segnala correttamente un bug funzionale o visivo prende 5 punti. Attenzione: una segnalazione sbagliata costa 2 punti.") : null,
+    phase === 1 ? h("p", { class: "muted" }, "Fase 1: la prima squadra che segnala correttamente un bug funzionale o visivo prende 5 punti, le altre squadre che lo trovano dopo 3. Attenzione: una segnalazione sbagliata costa 2 punti.") : null,
     phase === 2 ? h("p", { class: "muted" }, "Fase 2: invia la prova automatica di un bug (nome del test e link). Il TL la verifica.") : null,
     ![1, 2].includes(phase) ? h("p", { class: "card notice", id: "report-closed", testid: "report-closed" },
       phase === 0 ? "⏳ La gara non è ancora iniziata: il pulsante si attiva quando l'organizzatore apre la Fase 1." : "🏁 La gara è conclusa: le segnalazioni sono chiuse.") : null,
