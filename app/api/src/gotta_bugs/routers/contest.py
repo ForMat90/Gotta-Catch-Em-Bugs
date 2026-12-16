@@ -45,7 +45,7 @@ SCREENSHOT_RE = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$
 
 
 def report_out(r: dict, admin: bool = True) -> dict:
-    hidden = ("fingerprint",) if admin or r.get("phase") != 2 else ("fingerprint", "trainer_id", "trainer_name")
+    hidden = ("fingerprint",) if admin else ("fingerprint", "trainer_id", "trainer_name")  # only the admin sees who reported
     return {k: (sid(v) if k in ("_id", "trainer_id") else v) for k, v in r.items() if k not in hidden} | {
         "id": sid(r["_id"]), "section_name": rules.SECTIONS.get(r["section"], r["section"])}
 
