@@ -5,6 +5,31 @@ import { fmtTime, h, page, toast, SQUAD_LABEL } from "../ui.js";
 const STATUS_LABEL = { CONFIRMED: "confermato", DUPLICATE: "già segnalato", WRONG: "sbagliato", REVOKED: "annullato", LOAD: "di carico",
   PENDING: "in attesa", APPROVED: "approvato", REJECTED: "respinto", OTHER_CATEGORY: "altra categoria" };
 
+// Phase 2: every test name each squad sent, by squad, with who sent it (only the admin sees that).
+function automationReview(all, decide) {
+  const p2 = all.filter((r) => r.phase === 2);
+  const pending = p2.filter((r) => r.status === "PENDING").length;
+  const squads = ["robot", "playwright", "performance"];
+  return h("section", { class: "card", id: "admin-automation", testid: "admin-automation" },
+    h("h2", {}, `Automazione · Fase 2 (${pending} da verificare)`),
+    h("p", { class: "muted small" }, "Per ogni squadra, i test indicati per ogni bug. Apri la repo della squadra, controlla che il test esista, giri nella pipeline e fallisca proprio per quel bug, poi Approva (i punti arrivano da soli) o Respingi (la squadra può correggere e rimandare)."),
+    squads.map((k) => {
+      const mine = p2.filter((r) => r.squad === k);
+      return h("div", { class: "admin-squad-block", testid: "admin-automation-squad", "data-squad": k },
+        h("h3", {}, `${SQUAD_LABEL[k]} · ${mine.filter((r) => r.status === "APPROVED").length} approvati, ${mine.filter((r) => r.status === "PENDING").length} da verificare`),
+        mine.length ? h("div", { class: "table-scroll" }, h("table", { class: "table" },
+          h("thead", {}, h("tr", {}, ["Quando", "Bug", "Test automatico", "Chi l'ha inserito", "Esito", "Punti", ""].map((t) => h("th", {}, t)))),
+          h("tbody", {}, mine.map((r) => h("tr", { testid: "admin-automation-row", "data-status": r.status },
+            h("td", {}, fmtTime(r.created_at)), h("td", {}, h("code", {}, `${r.section}:${r.rule}`)), h("td", {}, h("code", {}, r.test_name || r.title)),
+            h("td", {}, r.trainer_name || "—"), h("td", {}, STATUS_LABEL[r.status] || r.status),
+            h("td", {}, r.status === "PENDING" ? `(+${r.value})` : `${(r.points || 0) > 0 ? "+" : ""}${r.points || 0}`),
+            h("td", { class: "nowrap" }, r.status === "PENDING" ? [
+              h("button", { type: "button", class: "btn btn-primary", testid: "admin-approve", onclick: decide(r.id, "approve") }, "Approva"), " ",
+              h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", testid: "admin-reject", onclick: decide(r.id, "reject") }, "Respingi")] : ""))))))
+          : h("p", { class: "muted small" }, "Ancora nessun test."));
+    }));
+}
+
 // Every report of every squad, doubles included: who reported what, and how each squad works.
 function allReports(all, decide) {
   const squads = ["robot", "playwright", "performance"]; // the three contest squads
@@ -92,13 +117,7 @@ export async function adminView() {
         h("div", { class: "grid grid-3" }, bonusInputs),
         h("p", { class: "muted small" }, `Bonus della presentazione finale: da 0 a ${cfg.bonus_max} punti per squadra, in base a come va la presentazione (chiara, ben fatta, convincente).`),
         h("button", { type: "button", class: "btn btn-primary", id: "admin-save", onclick: save }, "Salva")),
-      h("section", { class: "card" }, h("h2", {}, `Prove da verificare (${pending.length})`),
-        pending.length ? h("table", { class: "table" }, h("tbody", {}, pending.map((r) => h("tr", {},
-          h("td", {}, fmtTime(r.created_at)), h("td", {}, SQUAD_LABEL[r.squad]), h("td", {}, `${r.section}:${r.rule}`), h("td", {}, r.title, " ", screenshotButton(r)),
-          h("td", {}, r.test_name), h("td", {}, h("a", { href: r.link, target: "_blank", rel: "noopener" }, "link")), h("td", {}, `+${r.value}`),
-          h("td", {}, h("button", { type: "button", class: "btn btn-primary", onclick: decide(r.id, "approve") }, "Approva"), " ",
-            h("button", { type: "button", class: "btn btn-ghost", onclick: decide(r.id, "reject") }, "Respingi"))))))
-          : h("p", { class: "muted" }, "Nessuna prova in attesa.")),
+      automationReview(all, decide),
       h("section", { class: "card" }, h("h2", {}, `Bug confermati in Fase 1 (${confirmed.length})`),
         h("p", { class: "muted small" }, "Il sito conferma in automatico sezione e regola. Leggi la descrizione: se non corrisponde al bug, annulla la segnalazione (-2 punti alla squadra e il bug torna libero per gli altri)."),
         confirmed.length ? h("table", { class: "table", id: "admin-confirmed", testid: "admin-confirmed" }, h("tbody", {}, confirmed.map((r) => h("tr", {},

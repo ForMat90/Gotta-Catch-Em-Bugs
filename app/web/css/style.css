@@ -420,3 +420,5 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 .pw-eye:hover, .pw-eye:focus-visible { opacity: 1; background: #ffffff10; outline: none; }
 .pw-eye.on { opacity: 1; filter: none; }
 .table-scroll { max-height: 480px; overflow: auto; }
+.admin-squad-block { margin-top: 16px; } .admin-squad-block h3 { margin: 0 0 8px; font-size: 15px; }
+.nowrap { white-space: nowrap; }

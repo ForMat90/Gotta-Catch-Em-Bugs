@@ -7,6 +7,56 @@ const STATUS = {
   REVOKED: "🚫 Annullato dal TL", PENDING: "⏳ In verifica", APPROVED: "✅ Approvato", REJECTED: "❌ Respinto", OTHER_CATEGORY: "↪️ Altra categoria",
 };
 
+// Phase 2: the squad's list of bugs to automate. Each row takes the name of the test in the squad's repo;
+// the TL checks it and approves or rejects it from the Admin page.
+async function automationSection(rules, isAdmin) {
+  const asSquad = select("automation-squad", Object.entries(SQUAD_LABEL).filter(([k]) => k !== "loadtest"));
+  const wrap = h("div", { id: "automation", testid: "automation" });
+  const proofState = (p) => p ? h("span", { class: `tag proof-${p.status.toLowerCase()}`, testid: "automation-status", "data-status": p.status },
+    STATUS[p.status] || p.status, p.status === "APPROVED" ? ` +${p.points}` : "") : h("span", { class: "muted" }, "da automatizzare");
+  const draw = async () => {
+    const data = await api("/automation", { query: isAdmin ? { squad: asSquad.value } : {} });
+    const send = (section, rule, nameInput, button) => async () => {
+      button.disabled = true;
+      try {
+        const res = await api("/automation", { method: "POST", body: { section, rule, test_name: nameInput.value, squad: isAdmin ? asSquad.value : null } });
+        toast(res.message, ["PENDING", "APPROVED"].includes(res.status) ? "ok" : "error");
+        await draw();
+      } catch (err) { toast(err.message, "error"); button.disabled = false; }
+    };
+    const rows = data.bugs.map((b, i) => {
+      const p = b.proof, open = !p || p.status === "REJECTED" || p.status === "OTHER_CATEGORY";
+      const name = input(`automation-test-${i}`, { placeholder: "nome del test nella vostra repo", value: open ? "" : (p.test_name || ""), disabled: !open, maxlength: 200 });
+      const btn = h("button", { type: "button", class: "btn btn-primary", testid: "automation-send", disabled: !open }, p && p.status === "REJECTED" ? "Rimanda" : "Invia");
+      btn.addEventListener("click", send(b.section, b.rule, name, btn));
+      return h("tr", { testid: "automation-row", "data-rule": `${b.section}:${b.rule}` },
+        h("td", {}, h("code", {}, `${b.section} · ${b.rule}`), b.found_by_you ? h("div", { class: "muted small" }, "trovato da voi") : null),
+        h("td", {}, b.rule_text), h("td", {}, name), h("td", {}, proofState(p), p && p.status === "REJECTED" ? h("div", { class: "muted small" }, "potete correggere e rimandare") : null),
+        h("td", {}, btn));
+    });
+    // A bug nobody reported in Phase 1 (or a load bug found only now): pick section and rule and add the test.
+    const section = select("automation-new-section", [["", "Sezione"], ...rules.sections.map((s) => [s.id, s.name])]);
+    const rule = select("automation-new-rule", [["", "Regola"]]);
+    section.addEventListener("change", () => rule.replaceChildren(h("option", { value: "" }, "Regola"),
+      ...[...rules.general, ...(rules.by_section[section.value] || [])].map((r) => h("option", { value: r.code }, `${r.code} — ${r.text}`))));
+    const newName = input("automation-new-test", { placeholder: "nome del test nella vostra repo", maxlength: 200 });
+    const newBtn = h("button", { type: "button", class: "btn btn-ghost", id: "automation-new-send", testid: "automation-new-send" }, "Aggiungi");
+    newBtn.addEventListener("click", () => send(section.value, rule.value, newName, newBtn)());
+    wrap.replaceChildren(
+      h("p", { class: "muted" }, `Fase 2 · ${data.squad_name}: ogni bug automatizzato e approvato dal TL vale +${data.points} punti. Scrivete il nome del test che c'è nella vostra repo e premete Invia: il TL lo controlla e lo approva o lo respinge.`),
+      rows.length ? h("table", { class: "card table", id: "automation-table", testid: "automation-table" },
+        h("thead", {}, h("tr", {}, ["Bug (sezione · regola)", "Regola", "Test automatico", "Stato", ""].map((t) => h("th", { scope: "col" }, t)))), h("tbody", {}, rows))
+        : h("p", { class: "card notice" }, "Nessun bug della vostra categoria è stato segnalato nella Fase 1: aggiungetelo qui sotto."),
+      h("div", { class: "card form form-wide", id: "automation-new", testid: "automation-new" },
+        h("h3", {}, "Un bug che non è nella lista"),
+        h("p", { class: "muted small" }, "Per un bug che nessuno ha segnalato nella Fase 1 (per esempio un bug di carico trovato con gli script). Attenzione: se sezione e regola non nascondono un bug, costa 2 punti."),
+        field("Sezione", section), field("Regola", rule), field("Test automatico", newName), newBtn));
+  };
+  if (isAdmin) asSquad.addEventListener("change", draw);
+  await draw();
+  return h("div", {}, isAdmin ? [h("p", { class: "card notice" }, "🛠️ Sei l'admin: vedi e provi la lista di una squadra. Le approvazioni sono nel pannello Admin."), field("Squadra", asSquad)] : null, wrap);
+}
+
 export async function reportView() {
   const [rules, contest] = await Promise.all([api("/rules"), api("/contest")]);
   const isAdmin = session.role === "admin";
@@ -34,7 +84,7 @@ export async function reportView() {
     const rows = await api("/reports");
     list.replaceChildren(...rows.map((r) => h("tr", { testid: `report-${r.id}`, "data-status": r.status },
       h("td", {}, fmtTime(r.created_at)), h("td", {}, `Fase ${r.phase}`), h("td", {}, r.section_name), h("td", {}, h("code", {}, r.rule)),
-      h("td", {}, r.title, " ", screenshotButton(r)), h("td", {}, r.trainer_name), h("td", {}, STATUS[r.status] || r.status), h("td", {}, r.points > 0 ? `+${r.points}` : r.points))));
+      h("td", {}, r.phase === 2 ? (r.test_name || r.title) : r.title, " ", screenshotButton(r)), h("td", {}, r.trainer_name || "—"), h("td", {}, STATUS[r.status] || r.status), h("td", {}, r.points > 0 ? `+${r.points}` : r.points))));
   };
 
   const form = h("form", { class: "card form form-wide", id: "report-form", testid: "report-form", novalidate: true },
@@ -64,13 +114,14 @@ export async function reportView() {
   });
 
   await refresh();
-  return page("report", "Segnala un bug",
+  const automation = contest.phase === 2 ? await automationSection(rules, isAdmin) : null;
+  return page("report", contest.phase === 2 ? "Automazione" : "Segnala un bug",
     h("div", { class: "card phase-banner", testid: "phase-banner", "data-phase": contest.phase }, `🏁 ${contest.phase_label}`),
     phase === 1 ? h("p", { class: "muted" }, "Fase 1: la prima squadra che segnala correttamente un bug funzionale o visivo prende 5 punti, le altre squadre che lo trovano dopo 3. Attenzione: una segnalazione sbagliata costa 2 punti.") : null,
-    phase === 2 ? h("p", { class: "muted" }, "Fase 2: invia la prova automatica di un bug (nome del test e link). Il TL la verifica.") : null,
+    automation,
     ![1, 2].includes(phase) ? h("p", { class: "card notice", id: "report-closed", testid: "report-closed" },
       phase === 0 ? "⏳ La gara non è ancora iniziata: il pulsante si attiva quando l'organizzatore apre la Fase 1." : "🏁 La gara è conclusa: le segnalazioni sono chiuse.") : null,
-    form,
+    contest.phase === 2 ? null : form,
     h("h2", {}, isAdmin ? "Tutte le segnalazioni" : "Le segnalazioni della tua squadra"),
     h("table", { class: "card table", id: "report-table", testid: "report-table" },
       h("thead", {}, h("tr", {}, ["Quando", "Fase", "Sezione", "Regola", "Titolo", "Chi", "Esito", "Punti"].map((t) => h("th", { scope: "col" }, t)))), list));

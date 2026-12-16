@@ -13,7 +13,7 @@ from ..services import SQUADS, now
 from .contest import PHASES, contest_settings, report_out
 from .legendary import current_event
 
-router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(admin_trainer)])
+router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(admin_trainer)], include_in_schema=False)  # not listed in Swagger
 
 TL_TOTAL, TL_STEP, BONUS_MAX = 500, 50, 200
 

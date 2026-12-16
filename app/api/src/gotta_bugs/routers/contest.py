@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
-from .. import rules
+from .. import catalog, rules
 import re
 
 from ..db import get_db, oid, sid
@@ -44,9 +44,14 @@ class ReportIn(BaseModel):
 SCREENSHOT_RE = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")
 
 
-def report_out(r: dict) -> dict:
-    return {k: (sid(v) if k in ("_id", "trainer_id") else v) for k, v in r.items() if k not in ("fingerprint",)} | {
+def report_out(r: dict, admin: bool = True) -> dict:
+    hidden = ("fingerprint",) if admin or r.get("phase") != 2 else ("fingerprint", "trainer_id", "trainer_name")
+    return {k: (sid(v) if k in ("_id", "trainer_id") else v) for k, v in r.items() if k not in hidden} | {
         "id": sid(r["_id"]), "section_name": rules.SECTIONS.get(r["section"], r["section"])}
+
+
+def rule_text(section: str, code: str) -> str:
+    return next((r["text"] for r in rules.rules_for(section) if r["code"] == code), "")
 
 
 @router.get("/rules", summary="Le regole del gioco, per sezione (servono per segnalare i bug)")
@@ -80,8 +85,8 @@ def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> d
     section, code = body.section.strip().upper(), body.rule.strip().upper()
     if not rules.valid_rule(section, code):
         raise GameError(422, "INVALID_RULE", "Questa regola non esiste per la sezione scelta.")
-    if phase == 2 and (not body.test_name or not body.link):
-        raise GameError(422, "PROOF_REQUIRED", "Nella Fase 2 servono il nome del test e il link alla pipeline o al report.")
+    if phase == 2 and not (body.test_name or "").strip():
+        raise GameError(422, "PROOF_REQUIRED", "Nella Fase 2 serve il nome del test automatico (quello che c'è nella repo della squadra).")
 
     if body.screenshot and not SCREENSHOT_RE.match(body.screenshot):
         raise GameError(422, "INVALID_SCREENSHOT", "Lo screenshot deve essere un'immagine PNG, JPEG o WebP.")
@@ -132,7 +137,51 @@ def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> d
     report["_id"] = db.reports.insert_one(report)
     if body.screenshot:  # kept apart, so the report lists stay light
         db.report_images.insert_one({"report_id": report["_id"], "data": body.screenshot, "created_at": now()})
-    return report_out(report)
+    return report_out(report, trainer.get("role") == "admin")
+
+
+class AutomationIn(BaseModel):
+    section: str
+    rule: str
+    test_name: str = Field(min_length=3, max_length=200, description="Il nome del test nella repo della squadra")
+    squad: str | None = Field(default=None, description="Solo per l'admin, per le prove")
+
+
+@router.get("/automation", summary="Fase 2: i bug da automatizzare per la tua squadra, con lo stato delle tue prove")
+def automation(squad: str | None = None, trainer: dict = Depends(current_trainer)) -> dict:
+    # The bugs reported in Phase 1 (by any squad) for this squad's category, plus the ones it added in Phase 2.
+    # Who wrote a test name is shown only to the admin.
+    db = get_db()
+    admin = trainer.get("role") == "admin"
+    squad = (squad if admin else trainer.get("squad")) or "robot"
+    if squad not in SQUADS:
+        raise GameError(403, "NO_SQUAD", "Solo i membri di una squadra hanno una lista di bug da automatizzare.")
+    category = CATEGORY_OF_SQUAD[squad]
+    rows: dict[str, dict] = {}
+    for r in db.reports.find({}, sort=[("created_at", 1)]):
+        kind = rules.classify(r["section"], r["rule"])
+        if kind is None or ("f" if kind == "b" else kind) != category:
+            continue
+        listed = (r["phase"] == 1 and r["status"] in ("CONFIRMED", "LOAD")) or (r["phase"] == 2 and r["squad"] == squad)
+        if not listed:
+            continue
+        row = rows.setdefault(r["fingerprint"], {"section": r["section"], "section_name": rules.SECTIONS.get(r["section"], r["section"]),
+                                                 "rule": r["rule"], "rule_text": rule_text(r["section"], r["rule"]),
+                                                 "found_by_you": False, "proof": None})
+        if r["phase"] == 1 and r["squad"] == squad and r["status"] == "CONFIRMED":
+            row["found_by_you"] = True
+        if r["phase"] == 2 and r["squad"] == squad:
+            row["proof"] = {"id": sid(r["_id"]), "status": r["status"], "test_name": r.get("test_name"), "points": r.get("points", 0),
+                            "value": r.get("value"), "message": r.get("message"), "at": r["created_at"],
+                            **({"trainer_name": r.get("trainer_name")} if admin else {})}
+    return {"phase": contest_settings()["phase"], "squad": squad, "squad_name": SQUADS[squad], "category": category,
+            "points": PROOF_POINTS[category], "bugs": sorted(rows.values(), key=lambda x: (x["section"], x["rule"]))}
+
+
+@router.post("/automation", summary="Fase 2: indica il test automatico che dimostra un bug (il TL lo verifica)")
+def add_test(body: AutomationIn, trainer: dict = Depends(current_trainer)) -> dict:
+    return create_report(ReportIn(section=body.section, rule=body.rule, title=body.test_name[:120], test_name=body.test_name,
+                                  squad=body.squad), trainer)
 
 
 @router.get("/reports/{report_id}/screenshot", summary="Lo screenshot di una segnalazione (della tua squadra, o tutte per l'admin)")
@@ -153,7 +202,7 @@ def my_reports(trainer: dict = Depends(current_trainer)) -> list[dict]:
         rows = get_db().reports.find({}, sort=[("created_at", -1)], limit=200)
     else:
         rows = get_db().reports.find({"squad": trainer.get("squad")}, sort=[("created_at", -1)], limit=200)
-    return [report_out(r) for r in rows]
+    return [report_out(r, trainer.get("role") == "admin") for r in rows]
 
 
 @router.get("/scoreboard", summary="Il tabellone in tempo reale")
@@ -188,5 +237,7 @@ def scoreboard() -> dict:
               "points": r["points"], "status": r["status"], "at": r["created_at"]}
              for r in sorted(reports, key=lambda r: r["created_at"]) if r["status"] in ("CONFIRMED", "APPROVED", "WRONG", "REVOKED")]
     return {"phase": s["phase"], "phase_label": PHASES[s["phase"]], "squads": squads, "feed": feed, "found": found,
-            "bugs": {"functional_total": 30, "functional_found": sum(c.get("kind", "f") == "f" for c in claims),
-                     "load_total": 15, "hidden_bonus_found": any(c.get("kind") == "b" for c in claims)}}
+            "bugs": {"functional_total": sum(b["kind"] == "f" for b in catalog.bugs()),
+                     "functional_found": sum(c.get("kind", "f") == "f" for c in claims if ":" not in c["_id"]),
+                     "load_total": sum(b["kind"] == "c" for b in catalog.bugs()),
+                     "hidden_bonus_found": any(c.get("kind") == "b" for c in claims)}}

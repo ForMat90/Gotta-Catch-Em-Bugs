@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -11,11 +12,24 @@ def _list(name: str) -> list[str]:
     return [item.strip() for item in os.getenv(name, "").split(",") if item.strip()]
 
 
+_DEV_SECRET = "local-dev-secret-change-me-please-32b"
+
+
+def _jwt_secret() -> str:
+    """Online the token secret must never be the public one in this code: without JWT_SECRET a random one is used
+    (tokens then last until the next restart)."""
+    value = os.getenv("JWT_SECRET", "").strip()
+    if os.getenv("RENDER") and (not value or value == _DEV_SECRET or len(value) < 32):
+        print("ATTENZIONE: JWT_SECRET mancante o debole su Render: uso un segreto casuale.")
+        return secrets.token_urlsafe(48)
+    return value or _DEV_SECRET
+
+
 @dataclass(frozen=True)
 class Settings:
     mongodb_uri: str = field(default_factory=lambda: os.getenv("MONGODB_URI", "").strip())
     mongodb_db: str = field(default_factory=lambda: os.getenv("MONGODB_DB", "gotta_bugs"))
-    jwt_secret: str = field(default_factory=lambda: os.getenv("JWT_SECRET") or "local-dev-secret-change-me-please-32b")
+    jwt_secret: str = field(default_factory=lambda: _jwt_secret())
     jwt_expire_minutes: int = field(default_factory=lambda: int(os.getenv("JWT_EXPIRE_MINUTES", "480")))
     admin_email: str = field(default_factory=lambda: os.getenv("ADMIN_EMAIL", "admin@gottacatchembugs.local").lower())
     admin_password: str = field(default_factory=lambda: os.getenv("ADMIN_PASSWORD") or "admin-bugs-2026")
