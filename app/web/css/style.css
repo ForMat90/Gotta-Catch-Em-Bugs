@@ -423,8 +423,9 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 .admin-squad-block { margin-top: 16px; } .admin-squad-block h3 { margin: 0 0 8px; font-size: 15px; }
 .nowrap { white-space: nowrap; }
 
-.phase-strip { display: block; text-align: center; padding: 7px 16px; font: 600 13px/1.4 var(--mono); color: #0a0e1a; background: var(--accent); text-decoration: none; }
-.phase-strip[data-phase="0"] { background: #2a3558; color: var(--ink); }
-.phase-strip[data-phase="2"] { background: #4fd8ff; }
-.phase-strip[data-phase="3"] { background: #f5c542; }
-.phase-strip:hover { filter: brightness(1.08); }
+.phase-strip { display: block; width: fit-content; max-width: calc(100% - 32px); margin: 12px auto 0; padding: 6px 16px; border: 1px solid var(--accent);
+  border-radius: 999px; background: var(--card); color: var(--ink); font: 600 12px/1.4 var(--mono); text-align: center; text-decoration: none; }
+.phase-strip[data-phase="0"] { border-color: var(--line); color: var(--muted); }
+.phase-strip[data-phase="2"] { border-color: #4fd8ff; }
+.phase-strip[data-phase="3"] { border-color: #f5c542; }
+.phase-strip:hover { background: #ffffff0d; }
