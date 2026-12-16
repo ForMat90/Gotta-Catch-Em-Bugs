@@ -26,7 +26,7 @@ export function rulebook() {
     h("p", {}, hl("Robot e Playwright", "c-violet"), ": ogni bug dimostrato con un ", hl("test automatico che fallisce", "c-lime"),
       " vale ", hl("+5 punti", "c-lime"), ". ", hl("k6 / JMeter", "c-pink"), ": i ", hl("15 bug di carico", "c-pink"),
       " si trovano solo con gli script e valgono ", hl("10 punti", "c-lime"), " l'uno. I test stanno nella repo della squadra: nella pagina ", hl("Segnala un bug", "c-yellow"), " (in Fase 2 diventa Automazione)",
-      " trovate la lista dei bug segnalati nella Fase 1 e accanto a ognuno scrivete il nome del test che lo dimostra. Il TL lo controlla e lo approva o lo respinge. Il codice del sito è disponibile da questa fase."),
+      " trovate la lista dei bug che la vostra squadra ha trovato nella Fase 1 e accanto a ognuno scrivete il nome del test che lo dimostra. Il TL lo controlla e lo approva o lo respinge. Potete aggiungere solo bug che nessuno ha segnalato (se non è un bug: −2). Il codice del sito è disponibile da questa fase."),
     h("h3", {}, "Il giudizio del Tech Lead"),
     h("p", {}, "Il TL valuta organizzazione, pipeline e report e distribuisce ", hl("500 punti", "c-yellow"),
       " tra le squadre, a blocchi di 50. Il suo giudizio può confermare la classifica… ", hl("oppure ribaltarla.", "c-red")),

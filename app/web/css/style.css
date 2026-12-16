@@ -429,3 +429,13 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 .phase-strip[data-phase="2"] { border-color: #4fd8ff; }
 .phase-strip[data-phase="3"] { border-color: #f5c542; }
 .phase-strip:hover { background: #ffffff0d; }
+
+.squad-slot { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.squad-slot .squad-card { flex: 1; }
+.squad-trophy { display: flex; align-items: flex-end; justify-content: center; gap: 8px; height: 56px; font: 800 14px var(--mono); color: var(--muted); }
+.squad-trophy svg { width: 40px; height: 40px; filter: drop-shadow(0 3px 6px #0008); }
+.squad-trophy.place-1 { color: #f5c542; } .squad-trophy.place-1 svg { width: 52px; height: 52px; }
+.squad-trophy.place-2 { color: #d7dce5; } .squad-trophy.place-3 { color: #d8894a; }
+.squad-trophy.place-0 svg { opacity: .35; }
+.automation-found { margin-top: 6px; font-size: 13px; } .automation-found summary { cursor: pointer; color: var(--accent); }
+.automation-found-item { margin-top: 6px; padding-left: 8px; border-left: 2px solid var(--line); }

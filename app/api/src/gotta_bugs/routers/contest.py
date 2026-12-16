@@ -129,6 +129,11 @@ def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> d
     elif CATEGORY_OF_SQUAD[squad] != ("f" if kind == "b" else kind):
         report.update(status="OTHER_CATEGORY", points=0,
                       message="È un bug valido, ma nella Fase 2 conta solo per la categoria della tua squadra.")
+    elif (not db.reports.find_one({"phase": 1, "squad": squad, "fingerprint": fp, "status": {"$in": ["CONFIRMED", "LOAD"]}})
+          and db.reports.find_one({"phase": 1, "squad": {"$ne": squad}, "fingerprint": fp, "status": "CONFIRMED"})):
+        # Phase 2: each squad automates its own Phase 1 bugs, or bugs nobody found. Not the ones another squad found.
+        report.update(status="OTHER_SQUAD", points=0,
+                      message="Questo bug l'ha trovato un'altra squadra nella Fase 1: automatizzate i bug della vostra squadra o quelli che nessuno ha segnalato.")
     elif db.reports.find_one({"phase": 2, "squad": squad, "fingerprint": fp, "status": {"$in": ["PENDING", "APPROVED"]}}):
         report.update(status="DUPLICATE", points=0, message="La tua squadra ha già inviato la prova di questo bug.")
     else:
@@ -149,7 +154,7 @@ class AutomationIn(BaseModel):
 
 @router.get("/automation", summary="Fase 2: i bug da automatizzare per la tua squadra, con lo stato delle tue prove")
 def automation(squad: str | None = None, trainer: dict = Depends(current_trainer)) -> dict:
-    # The bugs reported in Phase 1 (by any squad) for this squad's category, plus the ones it added in Phase 2.
+    # The bugs this squad found in Phase 1 for its category, plus the ones it added in Phase 2.
     # Who wrote a test name is shown only to the admin.
     db = get_db()
     admin = trainer.get("role") == "admin"
@@ -162,12 +167,15 @@ def automation(squad: str | None = None, trainer: dict = Depends(current_trainer
         kind = rules.classify(r["section"], r["rule"])
         if kind is None or ("f" if kind == "b" else kind) != category:
             continue
-        listed = (r["phase"] == 1 and r["status"] in ("CONFIRMED", "LOAD")) or (r["phase"] == 2 and r["squad"] == squad)
+        listed = r["squad"] == squad and ((r["phase"] == 1 and r["status"] in ("CONFIRMED", "LOAD")) or r["phase"] == 2)  # only this squad's bugs
         if not listed:
             continue
         row = rows.setdefault(r["fingerprint"], {"section": r["section"], "section_name": rules.SECTIONS.get(r["section"], r["section"]),
                                                  "rule": r["rule"], "rule_text": rule_text(r["section"], r["rule"]),
-                                                 "found_by_you": False, "proof": None})
+                                                 "found_by_you": False, "found": [], "proof": None})
+        if r["phase"] == 1 and r["status"] in ("CONFIRMED", "LOAD"):  # what squads reported (squad only, never the person)
+            row["found"].append({"squad_name": SQUADS.get(r["squad"], r["squad"]), "title": r.get("title"),
+                                 "expected": r.get("expected"), "actual": r.get("actual")})
         if r["phase"] == 1 and r["squad"] == squad and r["status"] == "CONFIRMED":
             row["found_by_you"] = True
         if r["phase"] == 2 and r["squad"] == squad:

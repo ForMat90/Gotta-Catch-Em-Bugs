@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { fmtTime, h, page, toast, SQUAD_LABEL } from "../ui.js";
 
 const STATUS_LABEL = { CONFIRMED: "confermato", DUPLICATE: "già segnalato", WRONG: "sbagliato", REVOKED: "annullato", LOAD: "di carico",
-  PENDING: "in attesa", APPROVED: "approvato", REJECTED: "respinto", OTHER_CATEGORY: "altra categoria" };
+  PENDING: "in attesa", APPROVED: "approvato", REJECTED: "respinto", OTHER_CATEGORY: "altra categoria", OTHER_SQUAD: "di un'altra squadra" };
 
 // Phase 2: every test name each squad sent, by squad, with who sent it (only the admin sees that).
 function automationReview(all, decide) {

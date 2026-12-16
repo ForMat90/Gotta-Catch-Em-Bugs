@@ -22,11 +22,11 @@ Da qualche parte si nasconde un **bug bonus**, che non è tra i 37. La prima squ
 
 ## Fase 2 — Automazione (ognuno con il suo strumento)
 
-- **Robot Framework e Playwright**: ogni bug funzionale o visivo dimostrato con un **test automatico che fallisce** vale **+5 punti**. Vale qualsiasi dei 37, anche uno trovato da un'altra squadra nella Fase 1.
+- **Robot Framework e Playwright**: ogni bug funzionale o visivo dimostrato con un **test automatico che fallisce** vale **+5 punti**. Ogni squadra automatizza **i bug che ha trovato lei** nella Fase 1.
 - **k6 / JMeter**: i **15 bug di carico** si trovano solo con gli script e valgono **10 punti** l'uno.
 - I test stanno nella **repo della squadra** su [AesysBlue](https://github.com/AesysBlue).
-- Nel sito, la pagina **Segnala un bug** in Fase 2 diventa **Automazione** e mostra la **lista dei bug segnalati nella Fase 1** che contano per la vostra squadra. Non dovete risegnalare niente: accanto a ogni bug scrivete il **nome del test** che lo dimostra e premete **Invia**.
-- Un bug che non è nella lista (nessuno l'ha segnalato in Fase 1, per esempio un bug di carico trovato con gli script) si aggiunge in fondo alla stessa pagina, scegliendo sezione e regola. Se sezione e regola non nascondono un bug, costa 2 punti.
+- Nel sito, la pagina **Segnala un bug** in Fase 2 diventa **Automazione** e mostra la **lista dei bug che la vostra squadra ha trovato nella Fase 1**. Ognuno vede solo i suoi. Non dovete risegnalare niente: accanto a ogni bug scrivete il **nome del test** che lo dimostra e premete **Invia**.
+- In fondo alla stessa pagina si possono aggiungere **solo bug che nessuna squadra ha segnalato nella Fase 1** (per esempio un bug di carico trovato con gli script), scegliendo sezione e regola. Un bug trovato da un'altra squadra non vale (0 punti); se sezione e regola non nascondono un bug costa **2 punti**.
 - Il TL apre la repo, controlla che il test esista, giri nella pipeline e fallisca proprio per quel bug, poi lo **approva** (i punti arrivano da soli) o lo **respinge**: un test respinto si può correggere e rimandare.
 - Mettete il codice della regola nel nome del test, per esempio `[XXX-00] descrizione`: così il TL lo trova subito.
 - Da questa fase il **codice del sito è disponibile**, per il debug e per la copia locale.

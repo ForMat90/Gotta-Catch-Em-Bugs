@@ -4,7 +4,7 @@ import { field, fmtTime, h, input, page, select, toast, SQUAD_LABEL } from "../u
 
 const STATUS = {
   CONFIRMED: "✅ Confermato", DUPLICATE: "♻️ Già trovato", WRONG: "❌ Non valido", LOAD: "⚡ Bug di carico (Fase 2)",
-  REVOKED: "🚫 Annullato dal TL", PENDING: "⏳ In verifica", APPROVED: "✅ Approvato", REJECTED: "❌ Respinto", OTHER_CATEGORY: "↪️ Altra categoria",
+  REVOKED: "🚫 Annullato dal TL", PENDING: "⏳ In verifica", APPROVED: "✅ Approvato", REJECTED: "❌ Respinto", OTHER_CATEGORY: "↪️ Altra categoria", OTHER_SQUAD: "↪️ Di un'altra squadra",
 };
 
 // Phase 2: the squad's list of bugs to automate. Each row takes the name of the test in the squad's repo;
@@ -25,13 +25,18 @@ async function automationSection(rules, isAdmin) {
       } catch (err) { toast(err.message, "error"); button.disabled = false; }
     };
     const rows = data.bugs.map((b, i) => {
-      const p = b.proof, open = !p || p.status === "REJECTED" || p.status === "OTHER_CATEGORY";
+      const p = b.proof, open = !p || ["REJECTED", "OTHER_CATEGORY", "OTHER_SQUAD"].includes(p.status);
       const name = input(`automation-test-${i}`, { placeholder: "nome del test nella vostra repo", value: open ? "" : (p.test_name || ""), disabled: !open, maxlength: 200 });
       const btn = h("button", { type: "button", class: "btn btn-primary", testid: "automation-send", disabled: !open }, p && p.status === "REJECTED" ? "Rimanda" : "Invia");
       btn.addEventListener("click", send(b.section, b.rule, name, btn));
       return h("tr", { testid: "automation-row", "data-rule": `${b.section}:${b.rule}` },
         h("td", {}, h("code", {}, `${b.section} · ${b.rule}`), b.found_by_you ? h("div", { class: "muted small" }, "trovato da voi") : null),
-        h("td", {}, b.rule_text), h("td", {}, name), h("td", {}, proofState(p), p && p.status === "REJECTED" ? h("div", { class: "muted small" }, "potete correggere e rimandare") : null),
+        h("td", {}, h("div", {}, b.rule_text), (b.found || []).length ? h("details", { class: "automation-found" },
+          h("summary", {}, "Cosa avete trovato"),
+          b.found.map((f) => h("div", { class: "automation-found-item" }, h("strong", {}, f.squad_name), `: ${f.title}`,
+            f.expected ? h("div", { class: "small" }, h("span", { class: "muted" }, "Atteso: "), f.expected) : null,
+            f.actual ? h("div", { class: "small" }, h("span", { class: "muted" }, "Ottenuto: "), f.actual) : null))) : null),
+        h("td", {}, name), h("td", {}, proofState(p), p && p.status === "REJECTED" ? h("div", { class: "muted small" }, "potete correggere e rimandare") : null),
         h("td", {}, btn));
     });
     // A bug nobody reported in Phase 1 (or a load bug found only now): pick section and rule and add the test.
@@ -43,13 +48,15 @@ async function automationSection(rules, isAdmin) {
     const newBtn = h("button", { type: "button", class: "btn btn-ghost", id: "automation-new-send", testid: "automation-new-send" }, "Aggiungi");
     newBtn.addEventListener("click", () => send(section.value, rule.value, newName, newBtn)());
     wrap.replaceChildren(
-      h("p", { class: "muted" }, `Fase 2 · ${data.squad_name}: ogni bug automatizzato e approvato dal TL vale +${data.points} punti. Scrivete il nome del test che c'è nella vostra repo e premete Invia: il TL lo controlla e lo approva o lo respinge.`),
+      h("div", { class: "card notice", id: "automation-help", testid: "automation-help" },
+        h("p", {}, h("strong", {}, `Cosa dovete fare (${data.squad_name}).`), ` Questa è la lista dei bug che la vostra squadra ha trovato nella Fase 1: automatizzate questi. Per ognuno scrivete nella vostra repo un test che controlla la regola: il test deve `, h("strong", {}, "fallire"), " perché il bug c'è. Aprite \"Cosa avete trovato\" per rileggere la vostra segnalazione."),
+        h("p", {}, `Poi scrivete qui il nome del test e premete Invia: il TL lo controlla nella repo e lo approva (+${data.points} punti) o lo respinge (potete correggerlo e rimandarlo). In fondo alla pagina potete aggiungere solo bug che nessuna squadra ha segnalato nella Fase 1: se sezione e regola non nascondono un bug costa −2.`)),
       rows.length ? h("table", { class: "card table", id: "automation-table", testid: "automation-table" },
         h("thead", {}, h("tr", {}, ["Bug (sezione · regola)", "Regola", "Test automatico", "Stato", ""].map((t) => h("th", { scope: "col" }, t)))), h("tbody", {}, rows))
-        : h("p", { class: "card notice" }, "Nessun bug della vostra categoria è stato segnalato nella Fase 1: aggiungetelo qui sotto."),
+        : h("p", { class: "card notice" }, "La vostra squadra non ha bug della sua categoria dalla Fase 1: potete aggiungere qui sotto quelli che nessuno ha segnalato."),
       h("div", { class: "card form form-wide", id: "automation-new", testid: "automation-new" },
         h("h3", {}, "Un bug che non è nella lista"),
-        h("p", { class: "muted small" }, "Per un bug che nessuno ha segnalato nella Fase 1 (per esempio un bug di carico trovato con gli script). Attenzione: se sezione e regola non nascondono un bug, costa 2 punti."),
+        h("p", { class: "muted small" }, "Solo per un bug che nessuna squadra ha segnalato nella Fase 1 (per esempio un bug di carico trovato con gli script). Un bug trovato da un'altra squadra non vale; se sezione e regola non nascondono un bug, costa 2 punti."),
         field("Sezione", section), field("Regola", rule), field("Test automatico", newName), newBtn));
   };
   if (isAdmin) asSquad.addEventListener("change", draw);
