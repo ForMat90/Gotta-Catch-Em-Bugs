@@ -54,7 +54,28 @@ async function render() {
   }
 }
 
+// The contest phase, shown on every page under the menu (and the report page is called Automazione in Phase 2).
+const PHASE_TEXT = {
+  0: "🏁 La gara non è ancora iniziata",
+  1: "🔍 Fase 1 — Caccia libera: trovate i bug e segnalateli da «Segnala un bug»",
+  2: "🤖 Fase 2 — Automazione: scrivete i vostri test nella pagina «Automazione»",
+  3: "🏆 Gara conclusa: guardate il Tabellone",
+};
+let phaseCache = { at: 0, phase: null };
+async function updatePhase() {
+  if (Date.now() - phaseCache.at > 20000) {
+    try { phaseCache = { at: Date.now(), phase: (await (await fetch("/api/contest")).json()).phase }; } catch { return; }
+  }
+  const strip = document.getElementById("phase-strip"), p = phaseCache.phase;
+  strip.hidden = p === null || p === undefined;
+  strip.dataset.phase = p;
+  strip.textContent = PHASE_TEXT[p] || "";
+  strip.title = "Apri il regolamento";
+  document.getElementById("nav-report").textContent = p === 2 ? "Automazione" : "Segnala un bug";
+}
+
 function updateChrome(hash) {
+  updatePhase();
   const logged = Boolean(session.token);
   document.getElementById("main-nav").hidden = !logged;
   document.getElementById("logout-button").hidden = !logged;
