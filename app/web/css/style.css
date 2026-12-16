@@ -413,3 +413,9 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 .rules-book > summary { cursor: pointer; font-weight: 600; }
 .rules-book[open] > summary { margin-bottom: 12px; }
 .rules-book .rulebook { margin: 0; border: 0; box-shadow: none; padding: 0; background: none; }
+.pw-wrap { display: grid; align-items: center; }
+.pw-wrap > * { grid-area: 1 / 1; }
+.pw-wrap .input { width: 100%; margin: 0; padding-right: 46px; }
+.pw-eye { justify-self: end; margin-right: 6px; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; opacity: .6; filter: grayscale(1); }
+.pw-eye:hover, .pw-eye:focus-visible { opacity: 1; background: #ffffff10; outline: none; }
+.pw-eye.on { opacity: 1; filter: none; }

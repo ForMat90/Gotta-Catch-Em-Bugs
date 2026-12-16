@@ -1,5 +1,5 @@
 import { api, session } from "../api.js";
-import { field, h, input, page, select, toast } from "../ui.js";
+import { field, h, input, page, select, toast, withEye } from "../ui.js";
 import { sprite } from "../sprite.js";
 
 export function rulebook() {
@@ -49,7 +49,7 @@ export function loginView() {
   const error = h("p", { class: "error", id: "login-error", testid: "login-error", role: "alert", hidden: true });
   const form = h("form", { class: "card form", id: "login-form", testid: "login-form", novalidate: true },
     field("Email", email),
-    field("Password", password),
+    field("Password", withEye(password)),
     error,
     h("button", { type: "submit", class: "btn btn-primary", id: "login-submit", testid: "login-submit" }, "Entra"),
     h("p", { class: "muted" }, "Non hai un account? ", h("a", { href: "#/register", id: "go-register", testid: "go-register" }, "Registrati")));
@@ -93,7 +93,7 @@ export async function registerView() {
 
   const form = h("form", { class: "card form", id: "register-form", testid: "register-form", novalidate: true },
     field("Email aziendale", email),
-    field("Password", password, "Almeno 8 caratteri."),
+    field("Password", withEye(password), "Almeno 8 caratteri."),
     field("Nome visualizzato", name, "Da 3 a 20 caratteri: lettere, numeri, spazi, - e _."),
     field("Squadra", squad),
     h("p", { class: "field-label" }, "Scegli il tuo primo Bugmon"),

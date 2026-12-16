@@ -21,13 +21,28 @@ export function h(tag, attrs = {}, ...children) {
 /** A labelled form field: <label for> + input/select with the same id, name and data-testid. */
 export function field(labelText, control, hint) {
   return h("div", { class: "field" },
-    h("label", { for: control.id, class: "field-label" }, labelText),
+    h("label", { for: control.querySelector?.("input, select, textarea")?.id || control.id, class: "field-label" }, labelText),
     control,
-    hint ? h("small", { class: "field-hint", id: `${control.id}-hint` }, hint) : null);
+    hint ? h("small", { class: "field-hint", id: `${control.querySelector?.("input")?.id || control.id}-hint` }, hint) : null);
 }
 
 export function input(id, attrs = {}) {
   return h("input", { id, name: attrs.name || id, testid: id, class: "input", ...attrs });
+}
+
+// A password box with the usual eye button to show or hide what was typed.
+export function withEye(control) {
+  const eye = h("button", { type: "button", class: "pw-eye", id: `${control.id}-eye`, testid: `${control.id}-eye`,
+    "aria-label": "Mostra la password", "aria-pressed": "false", "aria-controls": control.id }, "👁");
+  eye.addEventListener("click", () => {
+    const show = control.type === "password";
+    control.type = show ? "text" : "password";
+    eye.setAttribute("aria-pressed", String(show));
+    eye.setAttribute("aria-label", show ? "Nascondi la password" : "Mostra la password");
+    eye.classList.toggle("on", show);
+    control.focus();
+  });
+  return h("div", { class: "pw-wrap" }, control, eye);
 }
 
 export function select(id, options, attrs = {}) {
