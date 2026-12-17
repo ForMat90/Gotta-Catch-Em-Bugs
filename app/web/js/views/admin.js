@@ -96,7 +96,7 @@ function backups(list, call, draw) {
   return h("section", { class: "card", id: "admin-backups", testid: "admin-backups" },
     h("h2", {}, "Copie di backup"),
     h("p", { class: "muted small" }, "Automatica: una al giorno alle 13, sostituisce quella del giorno prima (ne resta sempre una sola). Manuali: quelle che fai tu, al massimo 5: la sesta prende il posto della più vecchia. Le due non si toccano mai."),
-    h("p", { class: "muted small" }, "Ripristina rimette tutto com'era al momento della copia: giocatori e password, Bugmon (squadra e Centro), segnalazioni, punti e bug trovati, fase della gara, punti del TL e bonus, screenshot delle segnalazioni, sfide, battaglie, incontri e leggendario: tutto. Quello che è successo dopo la copia si perde."),
+    h("p", { class: "muted small" }, "Le copie sono leggere: giocatori e password, Bugmon (squadra e Centro), segnalazioni, punti e bug trovati, fase della gara, punti del TL e bonus, sfide e vincitori del leggendario. Gli screenshot si salvano una volta sola in un archivio (se ci sono già non si risalvano) e il ripristino li rimette. Restano fuori incontri e battaglie, che sono usa e getta. Ripristina rimette tutto com'era al momento della copia: quello che è successo dopo si perde."),
     h("div", { class: "actions" }, h("button", { type: "button", class: "btn btn-primary", id: "backup-now", testid: "backup-now", onclick: call("/admin/backups", undefined, "Copia fatta.") }, "Fai una copia adesso")),
     [["automatico", "Automatica (ogni giorno alle 13)", 1], ["manuale", "Manuali", 5]].map(([kind, label, max]) => {
       const mine = list.filter((b) => b.kind === kind);

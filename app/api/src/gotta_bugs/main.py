@@ -44,6 +44,9 @@ def init_db() -> None:
     db.trainers.create_index("email")
     db.bugmons.create_index("owner_id")
     db.reports.create_index("squad")
+    # The copies are big records: without these indexes MongoDB would have to sort them in memory (32 MB at most).
+    db.backups.create_index("at")
+    db.backup_chunks.create_index([("backup_id", 1), ("n", 1)])
     password = settings.admin_password
     if os.getenv("RENDER") and not os.getenv("ADMIN_PASSWORD"):
         # Online without ADMIN_PASSWORD the public default must never work.

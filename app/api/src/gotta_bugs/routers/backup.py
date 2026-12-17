@@ -1,8 +1,9 @@
 """Backups of the game data (admin only): one automatic copy a day (at 13:00, it replaces the previous one)
 and at most 5 manual copies (the newest takes the place of the oldest). Download and restore.
 
-Everything is in: players, Bugmon, reports with their screenshots, points, settings, matches, encounters.
-A copy is saved in pieces (backup_chunks), because one MongoDB record holds at most 16 MB.
+A copy is light: players, Bugmon, reports, points and found bugs, contest settings, challenges, legendary winners.
+Left out: encounters, battles and legendary attempts (throwaway records, thousands after a load test).
+Screenshots never change, so each one is saved once in screenshot_archive (never twice) and the restore takes them from there.
 """
 from __future__ import annotations
 
@@ -22,7 +23,9 @@ from ..services import now
 
 router = APIRouter(prefix="/admin/backups", tags=["admin"], dependencies=[Depends(admin_trainer)], include_in_schema=False)
 
-SKIP = {"backups", "backup_chunks"}   # only the copies themselves stay out
+COLLECTIONS = ("trainers", "bugmons", "reports", "claims", "settings", "challenges", "legendary_winners")
+SKIP = {"backups", "backup_chunks", "screenshot_archive"}
+FORMAT = 3                           # light copies; older formats go once a light one exists
 CHUNK = 8_000_000                    # characters per piece, well under the 16 MB of a MongoDB record
 MANUAL_KEEP = 5                 # manual copies: the newest takes the place of the oldest
 AUTO_AT = dtime(13, 0)          # the automatic copy: every day at 13:00 (Rome), only one is kept
@@ -30,14 +33,27 @@ ROME = ZoneInfo("Europe/Rome")
 
 
 def _collections(db) -> list[str]:
-    return sorted(n for n in db._raw_db.list_collection_names() if n not in SKIP and not n.startswith("system."))
+    return list(COLLECTIONS)
+
+
+def _archive_screenshots(db) -> int:
+    """Each screenshot once in the archive: the ones already there are not saved again."""
+    have = {a["_id"] for a in db.screenshot_archive.find({}, projection={"_id": 1})}
+    added = 0
+    for i in db.report_images.find({}, projection={"report_id": 1}):
+        if i["report_id"] not in have:
+            img = db.report_images.find_one({"_id": i["_id"]})
+            db.screenshot_archive.insert_one({"_id": img["report_id"], "data": img["data"], "created_at": img.get("created_at")})
+            have.add(img["report_id"]); added += 1
+    return added
 
 
 def snapshot(reason: str, kind: str) -> dict:
     """Save a copy of the game data in the database. Automatic: only the newest stays. Manual: the newest 5 stay.
     It goes one collection at a time, in pieces of at most CHUNK characters, so memory stays low even with lots of data."""
     db = get_db()
-    doc = {"at": now(), "kind": kind, "reason": reason, "counts": {}, "size": 0, "chunked": 2, "complete": False}
+    _archive_screenshots(db)
+    doc = {"at": now(), "kind": kind, "reason": reason, "counts": {}, "size": 0, "chunked": 2, "format": FORMAT, "complete": False}
     doc["_id"] = db.backups.insert_one(doc)
     try:
         n = 0
@@ -68,8 +84,11 @@ def _prune() -> None:
     db = get_db()
     keep = {"automatico": 1, "manuale": MANUAL_KEEP}
     seen = {"automatico": 0, "manuale": 0}
-    for b in db.backups.find({}, sort=[("at", -1)], projection={"_id": 1, "kind": 1, "reason": 1, "complete": 1}):
-        kind = _kind(b) if b.get("complete", True) else None
+    rows = db.backups.find({}, sort=[("at", -1)], projection={"_id": 1, "kind": 1, "reason": 1, "complete": 1, "format": 1})
+    light = any(b.get("format") == FORMAT and b.get("complete") for b in rows)
+    for b in rows:
+        old = light and b.get("format") != FORMAT  # the heavy copies of the first versions
+        kind = _kind(b) if b.get("complete", True) and not old else None
         if kind in keep and seen[kind] < keep[kind]:
             seen[kind] += 1
         else:
@@ -109,6 +128,10 @@ def _file_parts(b: dict):
             first_doc = False
     if last is not None:
         yield "]"
+    for name, n in (b.get("counts") or {}).items():  # empty collections too, so a restore from the file empties them
+        if n == 0:
+            yield ("" if first_coll else ",") + json.dumps(name) + ":[]"
+            first_coll = False
     yield "}"
 
 
@@ -133,9 +156,9 @@ def auto_snapshot() -> None:
     if not _auto_lock.acquire(blocking=False):  # another request is already making it
         return
     try:
-        last = [b for b in get_db().backups.find({}, sort=[("at", -1)], projection={"at": 1, "kind": 1, "reason": 1, "complete": 1})
+        last = [b for b in get_db().backups.find({}, sort=[("at", -1)], projection={"at": 1, "kind": 1, "reason": 1, "complete": 1, "format": 1})
                 if _kind(b) == "automatico" and b.get("complete", True)][:1]
-        if last and last[0]["at"] >= due:
+        if last and last[0]["at"] >= due and last[0].get("format") == FORMAT:  # an old heavy copy is replaced by a light one
             _auto_lock.release()
             return
     except Exception:  # noqa: BLE001
@@ -152,11 +175,17 @@ def auto_snapshot() -> None:
     threading.Thread(target=work, daemon=True).start()
 
 
-def _restore(pieces) -> dict:
+def _restore(pieces, names=()) -> dict:
     """Puts back every collection of the copy, piece by piece: each collection is emptied once, then filled."""
     db = get_db()
+    _archive_screenshots(db)  # the screenshots of now stay safe in the archive
     cleared, counts = set(), {}
     for name, docs in pieces:
+        if name == "report_images":  # old copies carried the screenshots: into the archive, if missing
+            for d in docs:
+                if not db.screenshot_archive.find_one({"_id": d["report_id"]}, projection={"_id": 1}):
+                    db.screenshot_archive.insert_one({"_id": d["report_id"], "data": d["data"], "created_at": d.get("created_at")})
+            continue
         if name in SKIP or name.startswith("system."):
             continue
         coll = getattr(db, name)
@@ -166,6 +195,19 @@ def _restore(pieces) -> dict:
         if docs:
             coll._run(coll._raw.insert_many, docs)
         counts[name] = counts.get(name, 0) + len(docs)
+    for name in names:  # collections that were empty in the copy: empty now too
+        if name not in cleared and name not in SKIP and name != "report_images" and not name.startswith("system."):
+            getattr(db, name).delete_many({})
+            cleared.add(name)
+    if "reports" in cleared:  # screenshots: from the archive, for the reports of the copy
+        db.report_images.delete_many({})
+        restored = 0
+        for r in db.reports.find({"has_screenshot": True}, projection={"_id": 1}):
+            a = db.screenshot_archive.find_one({"_id": r["_id"]})
+            if a:
+                db.report_images.insert_one({"report_id": r["_id"], "data": a["data"], "created_at": a.get("created_at")})
+                restored += 1
+        counts["screenshot"] = restored
     return {"status": "restored", "counts": counts}
 
 
@@ -198,7 +240,7 @@ def restore(backup_id: str) -> dict:
         raise GameError(404, "BACKUP_NOT_FOUND", "Copia non trovata.")
     if not b.get("complete", True):
         raise GameError(409, "BACKUP_INCOMPLETE", "Questa copia non è completa.")
-    return _restore(_pieces(b))
+    return _restore(_pieces(b), list(b.get("counts", {})))
 
 
 @router.post("/upload", summary="Ripristina da un file di backup scaricato prima")
@@ -209,4 +251,4 @@ async def restore_file(request: Request) -> dict:
         raise GameError(422, "INVALID_BACKUP", "Il file non è un backup valido.")
     if not isinstance(data, dict) or "trainers" not in data or "reports" not in data:
         raise GameError(422, "INVALID_BACKUP", "Non è un file di backup del gioco.")
-    return _restore(data.items())
+    return _restore(data.items(), list(data))
