@@ -50,7 +50,9 @@ export async function api(path, { method = "GET", body, query } = {}) {
       outsiderNotice(data.detail);
     }
     const detail = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join(", ") : data.detail;
-    throw new ApiError(res.status, data.code || "VALIDATION_ERROR", detail);
+    // No JSON answer (the server is restarting, or an unexpected error): say so instead of a bare code
+    const fallback = res.status >= 500 ? `Il server non ha risposto bene (HTTP ${res.status}): riprova tra qualche secondo.` : undefined;
+    throw new ApiError(res.status, data.code || (data.detail ? "VALIDATION_ERROR" : `HTTP_${res.status}`), detail || fallback);
   }
   return data;
 }
