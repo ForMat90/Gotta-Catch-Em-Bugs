@@ -90,8 +90,8 @@ export async function reportView() {
   const refresh = async () => {
     const rows = await api("/reports");
     list.replaceChildren(...rows.map((r) => h("tr", { testid: `report-${r.id}`, "data-status": r.status },
-      h("td", {}, fmtDate(r.date)), h("td", {}, `Fase ${r.phase}`), h("td", {}, r.section_name), h("td", {}, h("code", {}, r.rule)),
-      h("td", {}, r.phase === 2 ? (r.test_name || r.title) : r.title, " ", screenshotButton(r)), h("td", {}, SQUAD_LABEL[r.squad] || r.squad), h("td", {}, STATUS[r.status] || r.status), h("td", {}, r.points > 0 ? `+${r.points}` : r.points))));
+      h("td", {}, fmtDate(r.date)), h("td", {}, `Fase ${r.phase}`), h("td", {}, r.section_name), h("td", {}, r.hidden ? h("span", { class: "muted", title: "Nascosto: è di un'altra squadra" }, "🔒") : h("code", {}, r.rule)),
+      h("td", {}, r.hidden ? h("span", { class: "muted" }, "🔒 nascosto") : [r.phase === 2 ? (r.test_name || r.title) : r.title, " ", screenshotButton(r)]), h("td", {}, SQUAD_LABEL[r.squad] || r.squad), h("td", {}, STATUS[r.status] || r.status), h("td", {}, r.points > 0 ? `+${r.points}` : r.points))));
   };
 
   const form = h("form", { class: "card form form-wide", id: "report-form", testid: "report-form", novalidate: true },
@@ -129,7 +129,7 @@ export async function reportView() {
     ![1, 2].includes(phase) ? h("p", { class: "card notice", id: "report-closed", testid: "report-closed" },
       phase === 0 ? "⏳ La gara non è ancora iniziata: il pulsante si attiva quando l'organizzatore apre la Fase 1." : "🏁 La gara è conclusa: le segnalazioni sono chiuse.") : null,
     contest.phase === 2 ? null : form,
-    h("h2", {}, isAdmin ? "Tutte le segnalazioni" : "Le segnalazioni della tua squadra"),
+    h("h2", {}, "Tutte le segnalazioni"), isAdmin ? null : h("p", { class: "muted small" }, "Vedete le segnalazioni di tutte le squadre: delle altre solo sezione, squadra ed esito, cosa hanno trovato resta nascosto 🔒."),
     h("table", { class: "card table", id: "report-table", testid: "report-table" },
       h("thead", {}, h("tr", {}, ["Data", "Fase", "Sezione", "Regola", "Titolo", "Squadra", "Esito", "Punti"].map((t) => h("th", { scope: "col" }, t)))), list));
 }

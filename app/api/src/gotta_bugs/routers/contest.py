@@ -210,8 +210,17 @@ def my_reports(trainer: dict = Depends(current_trainer)) -> list[dict]:
     if trainer.get("role") == "admin":
         rows = get_db().reports.find({}, sort=[("created_at", -1)], limit=200)
     else:
-        rows = get_db().reports.find({"squad": trainer.get("squad")}, sort=[("created_at", -1)], limit=200)
-    return [report_out(r, trainer.get("role") == "admin") for r in rows]
+        # Everyone sees every squad's reports, to follow the race; of the other squads only squad, section,
+        # phase, day, result and points. What was found (rule, title, steps, test) stays hidden.
+        rows = get_db().reports.find({}, sort=[("created_at", -1)], limit=300)
+        squad = trainer.get("squad")
+        return [report_out(r, False) if r["squad"] == squad else masked(r) for r in rows]
+    return [report_out(r, True) for r in rows]
+
+
+def masked(r: dict) -> dict:
+    return {"id": sid(r["_id"]), "squad": r["squad"], "section": r["section"], "section_name": rules.SECTIONS.get(r["section"], r["section"]),
+            "phase": r["phase"], "status": r["status"], "points": r.get("points", 0), "date": r["created_at"].date().isoformat(), "hidden": True}
 
 
 @router.get("/scoreboard", summary="Il tabellone in tempo reale")
