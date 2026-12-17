@@ -204,7 +204,10 @@ def revoke(report_id: str) -> dict:
 @router.delete("/reports/{report_id}",
                summary="Elimina una segnalazione inviata per errore: sparisce come se non fosse mai stata inviata (anche i suoi punti, +/-)")
 def delete_report(report_id: str) -> dict:
-    snapshot("prima di eliminare una segnalazione")
+    try:  # a safety copy first; if it cannot be made, the delete goes ahead anyway
+        snapshot("prima di eliminare una segnalazione")
+    except Exception:  # noqa: BLE001
+        pass
     db = get_db()
     r = db.reports.find_one({"_id": oid(report_id, "REPORT")})
     if r is None:
