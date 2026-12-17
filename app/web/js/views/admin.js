@@ -52,18 +52,21 @@ function whoCell(r, players, assign) {
 }
 
 // A real bug that is not in the catalog (or one deleted by mistake): the TL confirms it by hand with the points he decides.
-function manualBug(sections, call) {
+function manualBug(sections, call, players) {
   const squad = h("select", { class: "input", id: "manual-squad", testid: "manual-squad" }, Object.entries(SQUAD_LABEL).filter(([k]) => k !== "loadtest").map(([k, v]) => h("option", { value: k }, v)));
   const section = h("select", { class: "input", id: "manual-section", testid: "manual-section" }, sections.map((s) => h("option", { value: s.id }, s.name)));
   const title = h("input", { class: "input", id: "manual-title", testid: "manual-title", maxlength: 120, placeholder: "es. sessione vecchia aprendo due schede" });
   const points = h("input", { class: "input", id: "manual-points", testid: "manual-points", type: "number", value: 5, min: -50, max: 50 });
+  const who = h("select", { class: "input", id: "manual-who", testid: "manual-who" });
+  const fillWho = () => who.replaceChildren(h("option", { value: "" }, "— nessuno (TL) —"), ...players.filter((p) => p.squad === squad.value).map((p) => h("option", { value: p.id }, `${p.name} · ${p.email}`)));
+  squad.addEventListener("change", fillWho); fillWho();
   const send = h("button", { type: "button", class: "btn btn-primary", id: "manual-send", testid: "manual-send" }, "Conferma e assegna i punti");
-  send.addEventListener("click", () => call("/admin/reports/manual", { squad: squad.value, section: section.value, title: title.value, points: Number(points.value) }, "Bug confermato a mano.")());
+  send.addEventListener("click", () => call("/admin/reports/manual", { squad: squad.value, section: section.value, title: title.value, points: Number(points.value), trainer_id: who.value || null }, "Bug confermato a mano.")());
   return h("section", { class: "card form form-wide", id: "admin-manual", testid: "admin-manual" },
     h("h2", {}, "Bug fuori catalogo"),
     h("p", { class: "muted small" }, "Per un bug vero che non è tra quelli piantati, o per rimettere una segnalazione eliminata per errore: scegli squadra e sezione, scrivi il bug e i punti. Compare tra le segnalazioni come confermato dal TL e si può annullare o eliminare come le altre."),
     h("div", { class: "grid grid-3" }, h("label", { class: "field" }, "Squadra", squad), h("label", { class: "field" }, "Sezione", section), h("label", { class: "field" }, "Punti", points)),
-    h("label", { class: "field" }, "Il bug", title), send);
+    h("label", { class: "field" }, "Chi l'ha trovato", who), h("label", { class: "field" }, "Il bug", title), send);
 }
 
 // Copies of the game data: one every 30 minutes while reports arrive, and one before every reset, delete or restore.
@@ -92,13 +95,16 @@ function backups(list, call, draw) {
   const sum = (c) => `${c.trainers || 0} allenatori · ${c.bugmons || 0} Bugmon · ${c.reports || 0} segnalazioni`;
   return h("section", { class: "card", id: "admin-backups", testid: "admin-backups" },
     h("h2", {}, "Copie di backup"),
-    h("p", { class: "muted small" }, "Il sito salva da solo una copia ogni 30 minuti mentre arrivano segnalazioni, e una prima di ogni azzeramento, eliminazione o ripristino (restano le ultime 10). Dentro c'è tutto tranne gli screenshot. Scarica ogni tanto una copia sul PC: se serve la ricarichi da qui."),
+    h("p", { class: "muted small" }, "Tre gruppi separati, 5 copie ciascuno: quando un gruppo è pieno la copia nuova prende il posto della più vecchia di quel gruppo, mai di un altro. Automatiche: una al giorno. Manuali: quelle che fai tu. Di sicurezza: il sito le fa da solo prima di ogni azzeramento, eliminazione o ripristino. Dentro c'è tutto tranne gli screenshot."),
     h("div", { class: "actions" }, h("button", { type: "button", class: "btn btn-primary", id: "backup-now", testid: "backup-now", onclick: call("/admin/backups", undefined, "Copia fatta.") }, "Fai una copia adesso")),
-    list.length ? h("table", { class: "table", id: "backup-list", testid: "backup-list" },
-      h("thead", {}, h("tr", {}, ["Quando", "Perché", "Cosa c'è", ""].map((t) => h("th", {}, t)))),
-      h("tbody", {}, list.map((b) => h("tr", { testid: "backup-row" }, h("td", {}, fmtTime(b.at)), h("td", {}, b.reason), h("td", {}, sum(b.counts)),
-        h("td", {}, h("button", { type: "button", class: "btn btn-ghost", testid: "backup-download", onclick: download(b) }, "Scarica"), " ", restore(b))))))
-      : h("p", { class: "muted" }, "Ancora nessuna copia."),
+    [["automatico", "Automatiche (una al giorno)"], ["manuale", "Manuali"], ["sicurezza", "Di sicurezza"]].map(([kind, label]) => {
+      const mine = list.filter((b) => b.kind === kind);
+      return [h("h3", {}, `${label} · ${mine.length}/5`), mine.length ? h("table", { class: "table", testid: `backup-list-${kind}` },
+        h("thead", {}, h("tr", {}, ["Quando", "Perché", "Cosa c'è", ""].map((t) => h("th", {}, t)))),
+        h("tbody", {}, mine.map((b) => h("tr", { testid: "backup-row" }, h("td", {}, fmtTime(b.at)), h("td", {}, b.reason), h("td", {}, sum(b.counts)),
+          h("td", {}, h("button", { type: "button", class: "btn btn-ghost", testid: "backup-download", onclick: download(b) }, "Scarica"), " ", restore(b))))))
+        : h("p", { class: "muted small" }, "Nessuna copia.")];
+    }).flat(),
     h("div", { class: "actions" }, file, upload));
 }
 
@@ -208,7 +214,7 @@ export async function adminView() {
           h("td", {}, `+${r.points}`, r.late ? h("div", { class: "muted small" }, "già trovato da altri") : null),
           h("td", {}, h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", onclick: decide(r.id, "revoke") }, "Annulla"))))))
           : h("p", { class: "muted" }, "Nessun bug confermato.")),
-      manualBug(rules.sections, call),
+      manualBug(rules.sections, call, players),
       allReports(all, decide, remove, players, assign),
       h("section", { class: "card" }, h("h2", {}, `Catalogo dei bug (${bugs.filter((b) => b.found_by).length} trovati in Fase 1)`),
         h("p", { class: "muted small" }, "Solo per te: la descrizione ufficiale di ogni bug accanto alla segnalazione della squadra che l'ha preso, per controllare che corrispondano."),

@@ -117,6 +117,7 @@ class ManualIn(BaseModel):
     section: str
     title: str = Field(min_length=3, max_length=120)
     points: int = Field(default=5, ge=-50, le=50)
+    trainer_id: str | None = None
 
 
 @router.post("/reports/manual", summary="Un bug vero ma fuori catalogo: lo confermi a mano con i punti che decidi")
@@ -124,7 +125,10 @@ def manual(body: ManualIn) -> dict:
     db = get_db()
     if body.section not in SECTIONS:
         raise GameError(422, "INVALID_SECTION", "Sezione non valida.")
-    doc = {"phase": 1, "squad": body.squad, "trainer_id": None, "trainer_name": "TL (a mano)", "section": body.section, "rule": "TL",
+    t = db.trainers.find_one({"_id": oid(body.trainer_id, "TRAINER")}) if body.trainer_id else None
+    if t is not None and t.get("squad") != body.squad:
+        raise GameError(422, "OTHER_SQUAD", "Scegli un allenatore della stessa squadra.")
+    doc = {"phase": 1, "squad": body.squad, "trainer_id": t["_id"] if t else None, "trainer_name": t["name"] if t else "TL (a mano)", "section": body.section, "rule": "TL",
            "title": body.title.strip(), "steps": "", "expected": "", "actual": "", "fingerprint": f"manual-{now().timestamp()}",
            "status": "CONFIRMED", "manual": True, "points": body.points, "created_at": now(),
            "message": "Bug fuori catalogo confermato dal TL."}

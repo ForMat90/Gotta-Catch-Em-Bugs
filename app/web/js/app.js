@@ -67,7 +67,7 @@ async function updatePhase() {
   if (Date.now() - phaseCache.at > 20000) {
     try {
       const [contest, health] = await Promise.all([fetch("/api/contest").then((r) => r.json()), fetch("/api/health").then((r) => r.json())]);
-      phaseCache = { at: Date.now(), phase: contest.phase };
+      phaseCache = { at: Date.now(), phase: contest.phase, secondBonus: contest.second_bonus };
       if (build && health.build && health.build !== build) { window.location.reload(); return; }
       build = build || health.build;
     } catch { return; }
@@ -78,6 +78,9 @@ async function updatePhase() {
   strip.textContent = PHASE_TEXT[p] || "";
   strip.title = "Apri il regolamento";
   document.getElementById("nav-report").textContent = p === 2 ? "Automazione" : "Segnala un bug";
+  const news = document.getElementById("news-strip");
+  news.hidden = !phaseCache.secondBonus;
+  news.textContent = "🎁 Il bug a sorpresa è già stato trovato, ma ce n'è un altro! Vale sempre 20 punti alla prima squadra che lo segnala.";
 }
 
 function updateChrome(hash) {

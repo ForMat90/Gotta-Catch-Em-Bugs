@@ -63,7 +63,11 @@ def get_rules() -> dict:
 @router.get("/contest", summary="Fase attuale della gara")
 def get_contest() -> dict:
     s = contest_settings()
-    return {"phase": s["phase"], "phase_label": PHASES[s["phase"]],
+    db = get_db()
+    # The second special bug is announced only once the hidden bonus has been found (and until someone finds it).
+    bonus_found = db.claims.find_one({"kind": "b"}) is not None
+    second_bonus = bonus_found and db.claims.find_one({"_id": rules.SPECIAL_FP}) is None
+    return {"phase": s["phase"], "phase_label": PHASES[s["phase"]], "second_bonus": second_bonus,
             "squads": [{"id": k, "name": v} for k, v in SQUADS.items()]}
 
 
@@ -254,6 +258,8 @@ def scoreboard() -> dict:
              "phase": r["phase"], "date": day(r), "kind": r["status"]}
             for r in sorted(reports, key=lambda r: r["created_at"], reverse=True)
             if r["status"] in ("CONFIRMED", "APPROVED")][:20]
+    from .backup import auto_snapshot
+    auto_snapshot()
     claims = list(db.claims.find({}))  # a list: it is read more than once
     found = [{"section": r["section"], "section_name": rules.SECTIONS.get(r["section"], r["section"]),
               "squad": r["squad"], "squad_name": SQUADS[r["squad"]], "phase": r["phase"],

@@ -58,8 +58,23 @@ export function screenshotButton(report) {
     try {
       const { data } = await api(`/reports/${report.id}/screenshot`);
       const close = h("button", { type: "button", class: "btn btn-primary" }, "Chiudi");
-      const box = h("div", { class: "shot-lightbox", role: "dialog", "aria-label": "Screenshot della segnalazione" },
-        h("img", { src: data, alt: `Screenshot: ${report.title}` }), close);
+      // Zoom: + and − buttons, mouse wheel with Ctrl, or a click on the image (fit / 200%). When zoomed, drag the scroll bars or the wheel to move.
+      const img = h("img", { src: data, alt: `Screenshot: ${report.title}`, testid: "shot-image" });
+      const stage = h("div", { class: "shot-stage", testid: "shot-stage" }, img);
+      const level = h("span", { class: "shot-level", testid: "shot-level" }, "Adatta");
+      let zoom = 0; // 0 = fit the screen, otherwise a factor of the image's real size
+      const apply = () => {
+        stage.classList.toggle("zoomed", zoom > 0);
+        img.style.width = zoom > 0 ? `${Math.round(img.naturalWidth * zoom)}px` : "";
+        level.textContent = zoom > 0 ? `${Math.round(zoom * 100)}%` : "Adatta";
+      };
+      const step = (d) => { const cur = zoom || Math.min(1, img.clientWidth / img.naturalWidth); zoom = Math.min(4, Math.max(0.25, Math.round((cur + d) * 4) / 4)); apply(); };
+      const btn = (label, title, fn, id) => { const b = h("button", { type: "button", class: "btn btn-ghost", title, testid: id }, label); b.addEventListener("click", fn); return b; };
+      img.addEventListener("click", () => { zoom = zoom ? 0 : 2; apply(); });
+      stage.addEventListener("wheel", (e) => { if (e.ctrlKey) { e.preventDefault(); step(e.deltaY < 0 ? 0.25 : -0.25); } }, { passive: false });
+      const tools = h("div", { class: "shot-tools" }, btn("−", "Rimpicciolisci", () => step(-0.25), "shot-zoom-out"), level,
+        btn("+", "Ingrandisci", () => step(0.25), "shot-zoom-in"), btn("Adatta", "Adatta allo schermo", () => { zoom = 0; apply(); }, "shot-zoom-fit"), close);
+      const box = h("div", { class: "shot-lightbox", role: "dialog", "aria-label": "Screenshot della segnalazione" }, stage, tools);
       const done = () => { box.remove(); removeEventListener("keydown", esc); };
       const esc = (e) => { if (e.key === "Escape") done(); };
       close.addEventListener("click", done); box.addEventListener("click", (e) => { if (e.target === box) done(); });

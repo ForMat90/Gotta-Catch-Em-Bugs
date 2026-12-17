@@ -5,6 +5,7 @@ Screenshots of the reports are left out (they are heavy); everything else is in:
 from __future__ import annotations
 
 import json
+import threading
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
@@ -21,8 +22,10 @@ router = APIRouter(prefix="/admin/backups", tags=["admin"], dependencies=[Depend
 
 # Left out: the copies themselves, the screenshots, and the throwaway records that load tests pile up.
 SKIP = {"backups", "report_images", "encounters", "battles", "legendary_attempts", "system.indexes"}
-KEEP = 10                       # snapshots kept in the database; older ones are dropped
-AUTO_EVERY = timedelta(minutes=30)
+# Three separate groups of 5 copies: one never pushes out the others. In each group the oldest copy goes first.
+KEEP = 5
+AUTO_EVERY = timedelta(days=1)  # the automatic copy: once a day
+KINDS = ("automatico", "manuale", "sicurezza")  # sicurezza = made by the site itself before a reset, a delete or a restore
 
 
 def _collections(db) -> list[str]:
@@ -33,28 +36,44 @@ def _dump(db) -> dict:
     return {name: getattr(db, name).find({}) for name in _collections(db)}
 
 
-def snapshot(reason: str) -> dict:
-    """Save a copy of the game data in the database (the last KEEP stay)."""
+def snapshot(reason: str, kind: str = "sicurezza") -> dict:
+    """Save a copy of the game data in the database: the last KEEP of each kind stay."""
     db = get_db()
     data = _dump(db)
-    doc = {"at": now(), "reason": reason, "counts": {k: len(v) for k, v in data.items()}, "data": json_util.dumps(data)}
+    doc = {"at": now(), "kind": kind, "reason": reason, "counts": {k: len(v) for k, v in data.items()}, "data": json_util.dumps(data)}
     try:
         doc["_id"] = db.backups.insert_one(doc)
     except Exception as err:  # noqa: BLE001 - e.g. a copy bigger than what one MongoDB record can hold
         raise GameError(507, "BACKUP_FAILED", f"Copia non riuscita: {err}")
-    for old in db.backups.find({}, sort=[("at", -1)], projection={"_id": 1})[KEEP:]:
+    for old in db.backups.find(_of_kind(kind), sort=[("at", -1)], projection={"_id": 1})[KEEP:]:
         db.backups.delete_one({"_id": old["_id"]})
-    return {"id": str(doc["_id"]), "at": doc["at"], "reason": reason, "counts": doc["counts"]}
+    return {"id": str(doc["_id"]), "at": doc["at"], "kind": kind, "reason": reason, "counts": doc["counts"]}
+
+
+def _of_kind(kind: str) -> dict:
+    # copies made before the groups existed: the automatic ones count as automatic, the rest by their reason
+    if kind == "automatico":
+        return {"$or": [{"kind": "automatico"}, {"kind": {"$exists": False}, "reason": "automatico"}]}
+    if kind == "manuale":
+        return {"$or": [{"kind": "manuale"}, {"kind": {"$exists": False}, "reason": "manuale"}]}
+    return {"$or": [{"kind": "sicurezza"}, {"kind": {"$exists": False}, "reason": {"$nin": ["automatico", "manuale"]}}]}
+
+
+_auto_lock = threading.Lock()
 
 
 def auto_snapshot() -> None:
-    """Called when a report arrives: at most one automatic copy every 30 minutes. A failure never blocks the game."""
+    """Called by reports, the scoreboard and the admin page: one automatic copy a day. A failure never blocks the game."""
+    if not _auto_lock.acquire(blocking=False):  # another request is already making it
+        return
     try:
-        last = get_db().backups.find({}, sort=[("at", -1)], limit=1, projection={"at": 1})
+        last = get_db().backups.find(_of_kind("automatico"), sort=[("at", -1)], limit=1, projection={"at": 1})
         if not last or now() - last[0]["at"] > AUTO_EVERY:
-            snapshot("automatico")
+            snapshot("copia del giorno", "automatico")
     except Exception:  # noqa: BLE001
         pass
+    finally:
+        _auto_lock.release()
 
 
 def _restore(data: dict) -> dict:
@@ -74,13 +93,17 @@ def _restore(data: dict) -> dict:
 
 @router.get("", summary="Le copie salvate")
 def list_backups() -> list[dict]:
-    return [{"id": str(b["_id"]), "at": b["at"], "reason": b.get("reason"), "counts": b.get("counts", {})}
-            for b in get_db().backups.find({}, sort=[("at", -1)], projection={"data": 0})]
+    auto_snapshot()
+    out = []
+    for kind in KINDS:
+        out += [{"id": str(b["_id"]), "at": b["at"], "kind": kind, "reason": b.get("reason"), "counts": b.get("counts", {})}
+                for b in get_db().backups.find(_of_kind(kind), sort=[("at", -1)], projection={"data": 0})]
+    return out
 
 
 @router.post("", summary="Fa subito una copia")
 def make_backup() -> dict:
-    return snapshot("manuale")
+    return snapshot("fatta dall'admin", "manuale")
 
 
 @router.get("/{backup_id}/download", summary="Scarica una copia come file JSON")
