@@ -63,6 +63,7 @@ export function loginView() {
       toast(`Bentornato, ${res.trainer.name}!`, "ok");
       window.location.hash = res.trainer.role === "admin" ? "#/admin" : "#/hunt";
     } catch (err) {
+      if (err.code === "NOT_COMPANY_EMAIL") return; // the "you found a bug" notice is already on screen
       error.textContent = err.message;
       error.hidden = false;
     }
@@ -117,6 +118,7 @@ export async function registerView() {
       toast("Benvenuto nel mondo dei bug!", "ok");
       window.location.hash = "#/team";
     } catch (err) {
+      if (err.code === "NOT_COMPANY_EMAIL") return; // the "you found a bug" notice is already on screen
       error.textContent = err.message;
       error.hidden = false;
     }

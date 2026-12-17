@@ -1,5 +1,5 @@
 import { session } from "./api.js";
-import { h, toast } from "./ui.js";
+import { h, outsiderNotice, toast } from "./ui.js";
 import { loginView, registerView } from "./views/auth.js";
 import { bugdexView } from "./views/bugdex.js";
 import { huntView } from "./views/hunt.js";
@@ -62,9 +62,15 @@ const PHASE_TEXT = {
   3: "🏆 Gara conclusa: guardate il Tabellone",
 };
 let phaseCache = { at: 0, phase: null };
+let build = null; // the server build this page was loaded with: after a deploy the page reloads, so old and new code never mix
 async function updatePhase() {
   if (Date.now() - phaseCache.at > 20000) {
-    try { phaseCache = { at: Date.now(), phase: (await (await fetch("/api/contest")).json()).phase }; } catch { return; }
+    try {
+      const [contest, health] = await Promise.all([fetch("/api/contest").then((r) => r.json()), fetch("/api/health").then((r) => r.json())]);
+      phaseCache = { at: Date.now(), phase: contest.phase };
+      if (build && health.build && health.build !== build) { window.location.reload(); return; }
+      build = build || health.build;
+    } catch { return; }
   }
   const strip = document.getElementById("phase-strip"), p = phaseCache.phase;
   strip.hidden = p === null || p === undefined;
@@ -93,6 +99,12 @@ document.getElementById("logout-button").addEventListener("click", () => {
 
 window.addEventListener("hashchange", render);
 
+// Login, logout or another user in another tab: this tab follows, so it never shows one user while acting as another.
+window.addEventListener("storage", (e) => {
+  if (e.key !== "gceb.session") return;
+  if (!session.token) { window.location.hash = "#/login"; render(); } else { window.location.reload(); }
+});
+
 // A session saved in the browser may belong to a user that no longer exists (e.g. a new database):
 // check it once at startup, before drawing any page. A 401 clears it and goes to the login.
 (async () => {
@@ -100,6 +112,7 @@ window.addEventListener("hashchange", render);
     try {
       const res = await fetch("/api/auth/session", { headers: { Authorization: `Bearer ${session.token}` } });
       if (res.status === 401) { session.clear(); window.location.hash = "#/login"; }
+      if (res.status === 403) { const body = await res.json().catch(() => ({})); if (body.code === "NOT_COMPANY_EMAIL") { session.clear(); window.location.hash = "#/login"; outsiderNotice(body.detail); } }
     } catch { /* offline: keep the session */ }
   }
   render();

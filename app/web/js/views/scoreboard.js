@@ -38,7 +38,9 @@ export async function scoreboardView() {
     root.replaceChildren(
       h("div", { class: "card phase-banner", testid: "phase-banner", "data-phase": sb.phase }, `🏁 ${sb.phase_label}`),
       h("p", { class: "muted", id: "bug-progress", testid: "bug-progress" },
-        `Bug funzionali e visivi già trovati: ${sb.bugs.functional_found} su ${sb.bugs.functional_total} · Bug di carico in gara: ${sb.bugs.load_total} · 🎁 Bug bonus: ${sb.bugs.hidden_bonus_found ? "trovato!" : "ancora nascosto"}`),
+        `Bug funzionali e visivi già trovati: ${sb.bugs.functional_found} su ${sb.bugs.functional_total} · Bug di carico in gara: ${sb.bugs.load_total} · 🎁 Bug bonus: ${!sb.bugs.hidden_bonus_found ? "ancora nascosto" : sb.bugs.special_found ? "trovati tutti e due!" : "trovato!"}`),
+      sb.bugs.hidden_bonus_found && !sb.bugs.special_found ? h("p", { class: "bonus-bug", id: "second-bonus", testid: "second-bonus" },
+        "🎁 Dato che il bug a sorpresa è già stato trovato, ce n'è un altro! Vale sempre ", h("strong", {}, "20 punti"), " alla prima squadra che lo segnala.") : null,
       h("div", { class: "grid squads", id: "squad-list", testid: "squad-list" }, ((pl) => sb.squads.map((s, i) => squadCard(s, pl[i])))(places(sb.squads))),
       h("h2", {}, "Ultime catture"),
       h("ul", { class: "list feed", id: "scoreboard-feed", testid: "scoreboard-feed" },

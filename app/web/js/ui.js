@@ -93,3 +93,26 @@ export function fmtDate(iso) {
 export function fmtTime(iso) {
   try { return new Date(iso).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }); } catch { return iso; }
 }
+
+// A non-company account: it proves a bug (registration accepts any email), but nobody can play with it.
+export function outsiderNotice(message) {
+  document.getElementById("outsider-notice")?.remove();
+  const bug = `<svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
+    <ellipse cx="60" cy="70" rx="30" ry="36" fill="#a3e635" stroke="#1a2e05" stroke-width="4"/>
+    <line x1="60" y1="36" x2="60" y2="104" stroke="#1a2e05" stroke-width="3"/>
+    <circle cx="60" cy="32" r="16" fill="#65a30d" stroke="#1a2e05" stroke-width="4"/>
+    <circle cx="54" cy="29" r="4" fill="#fff"/><circle cx="66" cy="29" r="4" fill="#fff"/>
+    <circle cx="55" cy="30" r="2" fill="#0f172a"/><circle cx="67" cy="30" r="2" fill="#0f172a"/>
+    <path d="M50 18 L40 4 M70 18 L80 4" stroke="#1a2e05" stroke-width="4" stroke-linecap="round"/>
+    <path d="M31 58 L12 48 M30 74 L8 74 M32 90 L14 102 M89 58 L108 48 M90 74 L112 74 M88 90 L106 102" stroke="#1a2e05" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="48" cy="62" r="5" fill="#1a2e05"/><circle cx="72" cy="80" r="6" fill="#1a2e05"/><circle cx="50" cy="90" r="4" fill="#1a2e05"/></svg>`;
+  const pic = h("div", { class: "outsider-bug" }); pic.innerHTML = bug;
+  const go = h("button", { type: "button", class: "btn btn-primary", id: "outsider-ok", testid: "outsider-ok" }, "Accedi con la tua utenza");
+  const box = h("div", { class: "outsider-overlay", id: "outsider-notice", testid: "outsider-notice", role: "alertdialog", "aria-modal": "true" },
+    h("div", { class: "card outsider-card" }, pic,
+      h("h2", {}, "🐛 Hai scoperto anche questo bug!"),
+      h("p", {}, message || "Il sito accetta una email che non è aziendale."),
+      go));
+  go.addEventListener("click", () => { box.remove(); window.location.hash = "#/login"; });
+  document.body.append(box);
+}

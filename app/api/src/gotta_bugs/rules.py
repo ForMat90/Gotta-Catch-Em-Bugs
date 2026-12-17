@@ -101,6 +101,8 @@ SECTION_RULES: dict[str, list[dict]] = {
 
 _SALT = "gceb-2026"
 # Fingerprints of section:rule pairs that hide a planted bug. "f" = functional/visual, "c" = load, "b" = hidden bonus.
+# The second special bug: one of the functional ones, but the first squad that finds it takes 20 points.
+SPECIAL_FP = "0e482223eaaacc52"
 _FINGERPRINTS: dict[str, str] = {
     "02463ed3709f0d0b": "f",
     "0e482223eaaacc52": "f",

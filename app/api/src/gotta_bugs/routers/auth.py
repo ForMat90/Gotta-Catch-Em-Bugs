@@ -12,7 +12,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..errors import GameError
 from ..game import data
-from ..security import create_token, current_trainer, hash_password, verify_password
+from ..security import OUTSIDER_MESSAGE, create_token, current_trainer, hash_password, is_outsider, verify_password
 from ..services import SQUADS, add_bugmon, now, public_trainer
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -73,6 +73,8 @@ def login(body: LoginIn) -> dict:
         ok = False
     if not ok:
         raise GameError(401, "INVALID_CREDENTIALS", "Email o pasword sbagliata.")
+    if is_outsider(trainer):
+        raise GameError(403, "NOT_COMPANY_EMAIL", OUTSIDER_MESSAGE)
     token, expires_in = create_token(trainer)
     return {"access_token": token, "token_type": "bearer", "expires_in": expires_in,
             "trainer": public_trainer(trainer)}

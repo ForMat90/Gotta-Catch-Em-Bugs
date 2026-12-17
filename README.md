@@ -91,6 +91,7 @@ L'admin non gioca e non segnala bug: apre e chiude le fasi, controlla le segnala
    - `MONGODB_URI`: la stringa di Atlas;
    - `ADMIN_EMAIL` e `ADMIN_PASSWORD`: le credenziali dell'organizzatore;
    - `ALLOWED_EMAIL_DOMAIN`: il dominio aziendale (es. `azienda.it`), oppure vuoto per accettare qualsiasi email.
+   - `COMPANY_EMAIL_DOMAIN` (predefinito `aesys`): la registrazione accetta qualsiasi email (è un bug da trovare), ma con un'email il cui dominio non contiene questa parola non si gioca: al login compare "Hai scoperto anche questo bug!". Gli account `@loadtest.local` degli script di carico e l'admin passano sempre.
 3. Dopo qualche minuto il sito è online. Se l'indirizzo è diverso da quello in cima a questo README, aggiornalo.
 
 A ogni push su `main` Render rifà il deploy.

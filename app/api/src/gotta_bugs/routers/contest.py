@@ -115,9 +115,10 @@ def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> d
         else:
             try:
                 db.claims.insert_one({"_id": fp, "squad": squad, "section": section, "kind": kind, "at": now()})
-                if kind == "b":
+                if kind == "b" or fp == rules.SPECIAL_FP:
                     report.update(status="CONFIRMED", points=HIDDEN_BONUS_POINTS,
-                                  message="Hai trovato il BUG BONUS NASCOSTO! +20 punti per la tua squadra.")
+                                  message="Hai trovato il BUG BONUS NASCOSTO! +20 punti per la tua squadra." if kind == "b"
+                                  else "Hai trovato il SECONDO BUG SPECIALE! +20 punti per la tua squadra.")
                 else:
                     report.update(status="CONFIRMED", points=FIND_POINTS, message="Bug confermato! +5 punti per la tua squadra.")
             except DuplicateKeyError:
@@ -140,6 +141,8 @@ def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> d
     else:
         report.update(status="PENDING", points=0, value=PROOF_POINTS[kind],
                       message=f"Prova ricevuta: il TL la verifica e, se è valida, assegna {PROOF_POINTS[kind]} punti.")
+    from .backup import auto_snapshot  # late import: backup imports admin-only helpers
+    auto_snapshot()
     report["_id"] = db.reports.insert_one(report)
     if body.screenshot:  # kept apart, so the report lists stay light
         db.report_images.insert_one({"report_id": report["_id"], "data": body.screenshot, "created_at": now()})
@@ -251,7 +254,7 @@ def scoreboard() -> dict:
              "phase": r["phase"], "date": day(r), "kind": r["status"]}
             for r in sorted(reports, key=lambda r: r["created_at"], reverse=True)
             if r["status"] in ("CONFIRMED", "APPROVED")][:20]
-    claims = db.claims.find({})
+    claims = list(db.claims.find({}))  # a list: it is read more than once
     found = [{"section": r["section"], "section_name": rules.SECTIONS.get(r["section"], r["section"]),
               "squad": r["squad"], "squad_name": SQUADS[r["squad"]], "phase": r["phase"],
               "points": r["points"], "status": r["status"], "date": day(r)}
@@ -260,4 +263,5 @@ def scoreboard() -> dict:
             "bugs": {"functional_total": sum(b["kind"] == "f" for b in catalog.bugs()),
                      "functional_found": sum(c.get("kind", "f") == "f" for c in claims if ":" not in c["_id"]),
                      "load_total": sum(b["kind"] == "c" for b in catalog.bugs()),
-                     "hidden_bonus_found": any(c.get("kind") == "b" for c in claims)}}
+                     "hidden_bonus_found": any(c.get("kind") == "b" for c in claims),
+                     "special_found": any(c["_id"] == rules.SPECIAL_FP for c in claims)}}

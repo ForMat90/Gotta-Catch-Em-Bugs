@@ -439,3 +439,13 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 .squad-trophy.place-0 svg { opacity: .35; }
 .automation-found { margin-top: 6px; font-size: 13px; } .automation-found summary { cursor: pointer; color: var(--accent); }
 .automation-found-item { margin-top: 6px; padding-left: 8px; border-left: 2px solid var(--line); }
+
+/* Non-company account: "you found a bug" notice */
+.outsider-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: rgba(5, 8, 20, .82); padding: 1rem; }
+.outsider-card { max-width: 440px; text-align: center; border: 2px solid var(--accent, #a3e635); animation: outsider-pop .35s ease-out; }
+.outsider-card h2 { margin: .4rem 0; }
+.outsider-bug svg { animation: outsider-wiggle 1.2s ease-in-out infinite; }
+@keyframes outsider-pop { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes outsider-wiggle { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+.tag-outsider { display: inline-block; margin-top: .2rem; padding: 0 .35rem; border-radius: 4px; font-size: .7rem; color: #111; background: var(--danger); }
+.who-email { font-family: var(--mono); font-size: .72rem; color: var(--muted); word-break: break-all; }

@@ -34,6 +34,8 @@ class Settings:
     admin_email: str = field(default_factory=lambda: os.getenv("ADMIN_EMAIL", "admin@gottacatchembugs.local").lower())
     admin_password: str = field(default_factory=lambda: os.getenv("ADMIN_PASSWORD") or "admin-bugs-2026")
     allowed_email_domain: str = field(default_factory=lambda: os.getenv("ALLOWED_EMAIL_DOMAIN", "").strip().lower().lstrip("@"))
+    # Registration still accepts any email (that is a bug of ACC-01), but only company accounts can play.
+    company_email_domain: str = field(default_factory=lambda: os.getenv("COMPANY_EMAIL_DOMAIN", "aesys").strip().lower().lstrip("@"))
     event_timezone: str = field(default_factory=lambda: os.getenv("EVENT_TIMEZONE", "Europe/Rome"))
     # Heisenbug hunt windows, local time: "HH:MM-HH:MM,HH:MM-HH:MM,..."
     event_windows: str = field(default_factory=lambda: os.getenv("EVENT_WINDOWS", "10:30-11:00,14:00-14:30,16:30-17:00"))

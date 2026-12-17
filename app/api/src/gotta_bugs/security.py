@@ -60,7 +60,22 @@ def current_trainer(credentials: HTTPAuthorizationCredentials | None = Depends(b
     trainer = get_db().trainers.find_one({"_id": oid(payload["sub"], "TRAINER")})
     if trainer is None:
         raise GameError(401, "INVALID_TOKEN", "L'allenatore di questo token non esiste più.")
+    if is_outsider(trainer):
+        raise GameError(403, "NOT_COMPANY_EMAIL", OUTSIDER_MESSAGE)
     return trainer
+
+
+def is_outsider(trainer: dict) -> bool:
+    """A player account made with a non-company email: it proves the ACC-01 bug, but nobody can play with it."""
+    domain = get_settings().company_email_domain
+    if not domain or trainer.get("role") == "admin":
+        return False
+    host = (trainer.get("email") or "").rsplit("@", 1)[-1]
+    return domain not in host and host != "loadtest.local"
+
+
+OUTSIDER_MESSAGE = ("Il sito ha accettato una email che non è aziendale: è un bug! Con questa utenza non si gioca. "
+                    "Ora entra con la tua utenza aziendale e segnalalo da «Segnala un bug».")
 
 
 def admin_trainer(trainer: dict = Depends(current_trainer)) -> dict:

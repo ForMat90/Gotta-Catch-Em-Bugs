@@ -3,13 +3,15 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .. import catalog
 from ..db import get_db, oid
 from ..errors import GameError
-from ..security import admin_trainer
+from ..security import admin_trainer, is_outsider
 from ..services import SQUADS, now
+from ..rules import SECTIONS
+from .backup import snapshot
 from .contest import PHASES, contest_settings, report_out
 from .legendary import current_event
 
@@ -57,8 +59,77 @@ def update_contest(body: ContestIn) -> dict:
 
 @router.get("/reports", summary="Tutte le segnalazioni (filtro per stato)")
 def list_reports(status: str | None = None) -> list[dict]:
+    db = get_db()
     query = {"status": status} if status else {}
-    return [report_out(r) for r in get_db().reports.find(query, sort=[("created_at", -1)], limit=500)]
+    rows = list(db.reports.find(query, sort=[("created_at", -1)], limit=500))
+    who = {t["_id"]: t for t in db.trainers.find({"_id": {"$in": list({r["trainer_id"] for r in rows if r.get("trainer_id")})}})}
+    out = []
+    for r in rows:  # the admin sees who sent it: name and email, and whether the email is a company one
+        t = who.get(r.get("trainer_id")) or {}
+        out.append(report_out(r) | {"trainer_email": t.get("email"), "outsider": bool(t) and is_outsider(t)})
+    return out
+
+
+@router.get("/players", summary="Gli allenatori con email aziendale, per squadra (per attribuire una segnalazione)")
+def players() -> list[dict]:
+    return [{"id": str(t["_id"]), "name": t.get("name"), "email": t.get("email"), "squad": t.get("squad")}
+            for t in get_db().trainers.find({"role": {"$ne": "admin"}, "squad": {"$in": list(SQUADS)}}, sort=[("email", 1)])
+            if not is_outsider(t) and not (t.get("email") or "").endswith("@loadtest.local")]
+
+
+class AssignIn(BaseModel):
+    trainer_id: str
+
+
+@router.post("/reports/{report_id}/assign", summary="Attribuisce una segnalazione a un altro allenatore della stessa squadra")
+def assign(report_id: str, body: AssignIn) -> dict:
+    db = get_db()
+    r = db.reports.find_one({"_id": oid(report_id, "REPORT")})
+    if r is None:
+        raise GameError(404, "REPORT_NOT_FOUND", "Segnalazione non trovata.")
+    t = db.trainers.find_one({"_id": oid(body.trainer_id, "TRAINER")})
+    if t is None or t.get("squad") != r["squad"]:
+        raise GameError(422, "OTHER_SQUAD", "Scegli un allenatore della stessa squadra.")
+    db.reports.update_one({"_id": r["_id"]}, {"$set": {"trainer_id": t["_id"], "trainer_name": t["name"]}})
+    return report_out(db.reports.find_one({"_id": r["_id"]}))
+
+
+class ValidateIn(BaseModel):
+    points: int = Field(default=5, ge=0, le=50)
+
+
+@router.post("/reports/{report_id}/validate", summary="Una segnalazione data per sbagliata ma giusta: diventa confermata dal TL")
+def validate(report_id: str, body: ValidateIn | None = None) -> dict:
+    db = get_db()
+    r = db.reports.find_one({"_id": oid(report_id, "REPORT")})
+    if r is None:
+        raise GameError(404, "REPORT_NOT_FOUND", "Segnalazione non trovata.")
+    if r["status"] != "WRONG":
+        raise GameError(409, "NOT_WRONG", "Si possono convalidare solo le segnalazioni sbagliate.")
+    points = (body or ValidateIn()).points
+    db.reports.update_one({"_id": r["_id"]}, {"$set": {"status": "CONFIRMED", "manual": True, "points": points, "decided_at": now(),
+                                                      "message": f"Convalidata dal TL: il bug c'è. +{points} punti."}})
+    return report_out(db.reports.find_one({"_id": r["_id"]}))
+
+
+class ManualIn(BaseModel):
+    squad: Literal["robot", "playwright", "performance"]
+    section: str
+    title: str = Field(min_length=3, max_length=120)
+    points: int = Field(default=5, ge=-50, le=50)
+
+
+@router.post("/reports/manual", summary="Un bug vero ma fuori catalogo: lo confermi a mano con i punti che decidi")
+def manual(body: ManualIn) -> dict:
+    db = get_db()
+    if body.section not in SECTIONS:
+        raise GameError(422, "INVALID_SECTION", "Sezione non valida.")
+    doc = {"phase": 1, "squad": body.squad, "trainer_id": None, "trainer_name": "TL (a mano)", "section": body.section, "rule": "TL",
+           "title": body.title.strip(), "steps": "", "expected": "", "actual": "", "fingerprint": f"manual-{now().timestamp()}",
+           "status": "CONFIRMED", "manual": True, "points": body.points, "created_at": now(),
+           "message": "Bug fuori catalogo confermato dal TL."}
+    doc["_id"] = db.reports.insert_one(doc)
+    return report_out(doc)
 
 
 def _decide(report_id: str, approve: bool) -> dict:
@@ -129,6 +200,7 @@ def revoke(report_id: str) -> dict:
 @router.delete("/reports/{report_id}",
                summary="Elimina una segnalazione inviata per errore: sparisce come se non fosse mai stata inviata (anche i suoi punti, +/-)")
 def delete_report(report_id: str) -> dict:
+    snapshot("prima di eliminare una segnalazione")
     db = get_db()
     r = db.reports.find_one({"_id": oid(report_id, "REPORT")})
     if r is None:
@@ -168,6 +240,7 @@ def legendary_reset() -> dict:
 
 @router.post("/reset-game", summary="Cancella giocatori e dati di gioco (tiene admin, allenatori del gioco e segnalazioni)")
 def reset_game() -> dict:
+    snapshot("prima di «Azzera il gioco»")
     db = get_db()
     keep = [t["_id"] for t in db.trainers.find({"$or": [{"role": "admin"}, {"system": True}, {"npc": True}]})]
     removed = db.trainers.delete_many({"_id": {"$nin": keep}}).deleted_count
@@ -179,6 +252,7 @@ def reset_game() -> dict:
 
 @router.post("/reset-contest", summary="Cancella segnalazioni e punteggi della gara")
 def reset_contest() -> dict:
+    snapshot("prima di «Azzera la gara»")
     db = get_db()
     db.reports.delete_many({})
     db.report_images.delete_many({})

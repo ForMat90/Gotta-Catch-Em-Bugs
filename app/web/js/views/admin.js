@@ -1,5 +1,5 @@
 import { screenshotButton } from "./shot.js";
-import { api } from "../api.js";
+import { api, session } from "../api.js";
 import { fmtTime, h, page, toast, SQUAD_LABEL } from "../ui.js";
 
 const STATUS_LABEL = { CONFIRMED: "confermato", DUPLICATE: "già segnalato", WRONG: "sbagliato", REVOKED: "annullato", LOAD: "di carico",
@@ -38,7 +38,71 @@ function removeButton(r, remove) {
   return h("span", {}, h("button", { type: "button", class: "btn btn-ghost", testid: "admin-report-delete", title: "Inviata per errore: la cancella, con i suoi punti", onclick: () => { sure.hidden = false; } }, "Elimina"), sure);
 }
 
-function allReports(all, decide, remove) {
+// Who sent a report: name and email (admin only). A non-company account gets a red tag and can be given
+// to a player of the same squad, so the report counts for the real person.
+function whoCell(r, players, assign) {
+  if (!r.trainer_email) return r.trainer_name || "—";
+  const cell = [h("div", {}, r.trainer_name || "—"), h("div", { class: "who-email", testid: "admin-report-email" }, r.trainer_email)];
+  if (!r.outsider) return cell;
+  const mates = players.filter((p) => p.squad === r.squad);
+  const pick = h("select", { class: "input", testid: "admin-assign-select" }, h("option", { value: "" }, "Dai a…"), mates.map((p) => h("option", { value: p.id }, p.email)));
+  const go = h("button", { type: "button", class: "btn btn-ghost", testid: "admin-assign" }, "Attribuisci");
+  go.addEventListener("click", () => pick.value && assign(r.id, pick.value)());
+  return [...cell, h("span", { class: "tag-outsider", testid: "admin-outsider" }, "mail non aziendale"), mates.length ? h("div", { class: "assign" }, pick, go) : null];
+}
+
+// A real bug that is not in the catalog (or one deleted by mistake): the TL confirms it by hand with the points he decides.
+function manualBug(sections, call) {
+  const squad = h("select", { class: "input", id: "manual-squad", testid: "manual-squad" }, Object.entries(SQUAD_LABEL).filter(([k]) => k !== "loadtest").map(([k, v]) => h("option", { value: k }, v)));
+  const section = h("select", { class: "input", id: "manual-section", testid: "manual-section" }, sections.map((s) => h("option", { value: s.id }, s.name)));
+  const title = h("input", { class: "input", id: "manual-title", testid: "manual-title", maxlength: 120, placeholder: "es. sessione vecchia aprendo due schede" });
+  const points = h("input", { class: "input", id: "manual-points", testid: "manual-points", type: "number", value: 5, min: -50, max: 50 });
+  const send = h("button", { type: "button", class: "btn btn-primary", id: "manual-send", testid: "manual-send" }, "Conferma e assegna i punti");
+  send.addEventListener("click", () => call("/admin/reports/manual", { squad: squad.value, section: section.value, title: title.value, points: Number(points.value) }, "Bug confermato a mano.")());
+  return h("section", { class: "card form form-wide", id: "admin-manual", testid: "admin-manual" },
+    h("h2", {}, "Bug fuori catalogo"),
+    h("p", { class: "muted small" }, "Per un bug vero che non è tra quelli piantati, o per rimettere una segnalazione eliminata per errore: scegli squadra e sezione, scrivi il bug e i punti. Compare tra le segnalazioni come confermato dal TL e si può annullare o eliminare come le altre."),
+    h("div", { class: "grid grid-3" }, h("label", { class: "field" }, "Squadra", squad), h("label", { class: "field" }, "Sezione", section), h("label", { class: "field" }, "Punti", points)),
+    h("label", { class: "field" }, "Il bug", title), send);
+}
+
+// Copies of the game data: one every 30 minutes while reports arrive, and one before every reset, delete or restore.
+function backups(list, call, draw) {
+  const auth = () => ({ Authorization: `Bearer ${session.token}` });
+  const download = (b) => async () => {
+    const res = await fetch(`/api/admin/backups/${b.id}/download`, { headers: auth() });
+    if (!res.ok) { toast("Download non riuscito.", "error"); return; }
+    const a = h("a", { href: URL.createObjectURL(await res.blob()), download: (res.headers.get("Content-Disposition") || "").split('"')[1] || "backup.json" });
+    document.body.append(a); a.click(); a.remove();
+  };
+  const restore = (b) => {
+    const sure = h("span", { hidden: true }, " Sicuro? Torna tutto com'era a quell'ora ",
+      h("button", { type: "button", class: "btn btn-danger", testid: "backup-restore-yes", onclick: call(`/admin/backups/${b.id}/restore`, undefined, "Backup ripristinato.") }, "Sì"));
+    return h("span", {}, h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", testid: "backup-restore", onclick: () => { sure.hidden = false; } }, "Ripristina"), sure);
+  };
+  const file = h("input", { type: "file", accept: ".json,application/json", id: "backup-file", testid: "backup-file", class: "input" });
+  const upload = h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", testid: "backup-upload" }, "Ripristina dal file");
+  upload.addEventListener("click", async () => {
+    if (!file.files[0]) { toast("Scegli prima un file di backup.", "error"); return; }
+    const res = await fetch("/api/admin/backups/upload", { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: await file.files[0].text() });
+    const data = await res.json().catch(() => ({}));
+    toast(res.ok ? "Backup ripristinato dal file." : data.detail || "Ripristino non riuscito.", res.ok ? "ok" : "error");
+    if (res.ok) draw();
+  });
+  const sum = (c) => `${c.trainers || 0} allenatori · ${c.bugmons || 0} Bugmon · ${c.reports || 0} segnalazioni`;
+  return h("section", { class: "card", id: "admin-backups", testid: "admin-backups" },
+    h("h2", {}, "Copie di backup"),
+    h("p", { class: "muted small" }, "Il sito salva da solo una copia ogni 30 minuti mentre arrivano segnalazioni, e una prima di ogni azzeramento, eliminazione o ripristino (restano le ultime 10). Dentro c'è tutto tranne gli screenshot. Scarica ogni tanto una copia sul PC: se serve la ricarichi da qui."),
+    h("div", { class: "actions" }, h("button", { type: "button", class: "btn btn-primary", id: "backup-now", testid: "backup-now", onclick: call("/admin/backups", undefined, "Copia fatta.") }, "Fai una copia adesso")),
+    list.length ? h("table", { class: "table", id: "backup-list", testid: "backup-list" },
+      h("thead", {}, h("tr", {}, ["Quando", "Perché", "Cosa c'è", ""].map((t) => h("th", {}, t)))),
+      h("tbody", {}, list.map((b) => h("tr", { testid: "backup-row" }, h("td", {}, fmtTime(b.at)), h("td", {}, b.reason), h("td", {}, sum(b.counts)),
+        h("td", {}, h("button", { type: "button", class: "btn btn-ghost", testid: "backup-download", onclick: download(b) }, "Scarica"), " ", restore(b))))))
+      : h("p", { class: "muted" }, "Ancora nessuna copia."),
+    h("div", { class: "actions" }, file, upload));
+}
+
+function allReports(all, decide, remove, players, assign) {
   const squads = ["robot", "playwright", "performance"]; // the three contest squads
   const sum = (k) => {
     const mine = all.filter((r) => r.squad === k), p1 = mine.filter((r) => r.phase === 1);
@@ -49,16 +113,17 @@ function allReports(all, decide, remove) {
     h("option", { value: "" }, "Tutte le squadre"), squads.map((k) => h("option", { value: k }, SQUAD_LABEL[k])));
   const body = h("tbody", {});
   const fill = () => body.replaceChildren(...all.filter((r) => !filter.value || r.squad === filter.value).map((r) => h("tr", { testid: "admin-report-row", "data-status": r.status },
-    h("td", {}, fmtTime(r.created_at)), h("td", {}, `F${r.phase}`), h("td", {}, SQUAD_LABEL[r.squad] || r.squad), h("td", {}, r.trainer_name || "—"),
+    h("td", {}, fmtTime(r.created_at)), h("td", {}, `F${r.phase}`), h("td", {}, SQUAD_LABEL[r.squad] || r.squad), h("td", {}, whoCell(r, players, assign)),
     h("td", {}, h("code", {}, `${r.section}:${r.rule}`)), h("td", {}, r.title || "—", " ", screenshotButton(r)),
-    h("td", {}, STATUS_LABEL[r.status] || r.status, r.late ? " (dopo un'altra squadra)" : ""),
+    h("td", {}, r.manual ? "confermato dal TL" : STATUS_LABEL[r.status] || r.status, r.late ? " (dopo un'altra squadra)" : ""),
     h("td", {}, r.status === "PENDING" ? `(+${r.value})` : `${(r.points || 0) > 0 ? "+" : ""}${r.points || 0}`),
     h("td", {}, r.status === "CONFIRMED" ? h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", testid: "admin-report-revoke", onclick: decide(r.id, "revoke") }, "Annulla") : "",
+      r.status === "WRONG" ? h("button", { type: "button", class: "btn btn-ghost", testid: "admin-report-validate", title: "Il bug c'è davvero: diventa confermato dal TL, +5 al posto di −2", onclick: decide(r.id, "validate") }, "Convalida") : "",
       " ", removeButton(r, remove)))));
   filter.addEventListener("change", fill); fill();
   return h("section", { class: "card", id: "admin-all-reports", testid: "admin-all-reports" },
     h("h2", {}, `Tutte le segnalazioni (${all.length})`),
-    h("p", { class: "muted small" }, "Ogni segnalazione di ogni squadra, anche quelle che non hanno preso punti. Se una segnalazione confermata non descrive davvero il bug, premi Annulla: la squadra prende −2 al posto dei punti. Se invece una segnalazione è stata inviata per errore (una prova, un doppio invio), premi Elimina: sparisce con i suoi punti, come se non fosse mai stata inviata."),
+    h("p", { class: "muted small" }, "Ogni segnalazione di ogni squadra, anche quelle che non hanno preso punti. Se una segnalazione confermata non descrive davvero il bug, premi Annulla: la squadra prende −2 al posto dei punti. Se una segnalazione data per sbagliata invece è giusta, premi Convalida: diventa confermata dal TL, +5 al posto di −2. Se è stata inviata per errore (una prova, un doppio invio), premi Elimina: sparisce con i suoi punti, come se non fosse mai stata inviata."),
     h("table", { class: "table", id: "admin-squad-summary", testid: "admin-squad-summary" },
       h("thead", {}, h("tr", {}, ["Squadra", "Segnalazioni", "Primi (+5)", "Dopo altri (+3)", "Già segnalati (0)", "Sbagliati o annullati (−2)"].map((t) => h("th", {}, t)))),
       h("tbody", {}, squads.map((k) => { const s = sum(k); return h("tr", {}, h("td", {}, h("strong", {}, SQUAD_LABEL[k])), h("td", {}, s.total), h("td", {}, s.first), h("td", {}, s.late), h("td", {}, s.dup), h("td", {}, s.wrong)); }))),
@@ -74,6 +139,7 @@ export async function adminView() {
       api("/admin/reports", { query: { status: "CONFIRMED" } }), api("/legendary")]);
     const bugs = await api("/admin/bugs");
     const all = await api("/admin/reports");
+    const [players, rules, backupList] = await Promise.all([api("/admin/players"), api("/rules"), api("/admin/backups")]);
     const kindLabel = { f: "Funzionale / visivo", c: "Carico", b: "🎁 Bonus" };
     const phase = h("select", { id: "admin-phase", name: "admin-phase", class: "input", testid: "admin-phase" },
       Object.entries(cfg.phases).map(([k, v]) => h("option", { value: k, selected: Number(k) === cfg.phase }, v)));
@@ -107,7 +173,11 @@ export async function adminView() {
       } catch (err) { toast(err.message, "error"); }
     };
     const decide = (id, action) => async () => {
-      try { await api(`/admin/reports/${id}/${action}`, { method: "POST" }); toast({ approve: "Approvata.", reject: "Respinta.", revoke: "Annullata: -2 punti, il bug torna libero." }[action]); draw(); }
+      try { await api(`/admin/reports/${id}/${action}`, { method: "POST" }); toast({ approve: "Approvata.", reject: "Respinta.", revoke: "Annullata: -2 punti, il bug torna libero.", validate: "Convalidata: +5 punti al posto di −2." }[action]); draw(); }
+      catch (err) { toast(err.message, "error"); }
+    };
+    const assign = (id, trainerId) => async () => {
+      try { await api(`/admin/reports/${id}/assign`, { method: "POST", body: { trainer_id: trainerId } }); toast("Segnalazione attribuita.", "ok"); draw(); }
       catch (err) { toast(err.message, "error"); }
     };
     const remove = (id) => async () => {
@@ -138,7 +208,8 @@ export async function adminView() {
           h("td", {}, `+${r.points}`, r.late ? h("div", { class: "muted small" }, "già trovato da altri") : null),
           h("td", {}, h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", onclick: decide(r.id, "revoke") }, "Annulla"))))))
           : h("p", { class: "muted" }, "Nessun bug confermato.")),
-      allReports(all, decide, remove),
+      manualBug(rules.sections, call),
+      allReports(all, decide, remove, players, assign),
       h("section", { class: "card" }, h("h2", {}, `Catalogo dei bug (${bugs.filter((b) => b.found_by).length} trovati in Fase 1)`),
         h("p", { class: "muted small" }, "Solo per te: la descrizione ufficiale di ogni bug accanto alla segnalazione della squadra che l'ha preso, per controllare che corrispondano."),
         h("table", { class: "table", id: "admin-bug-catalog", testid: "admin-bug-catalog" },
@@ -157,6 +228,7 @@ export async function adminView() {
           h("button", { type: "button", class: "btn btn-ghost", onclick: call("/admin/legendary/mode", { mode: "closed" }, "Evento chiuso.") }, "Chiudi"),
           h("button", { type: "button", class: "btn btn-ghost", onclick: call("/admin/legendary/mode", { mode: "auto" }, "Evento in automatico.") }, "Automatico (orario)"),
           danger("Azzera vincitori", "/admin/legendary/reset", "Vincitori azzerati."))),
+      backups(backupList, call, draw),
       h("section", { class: "card" }, h("h2", {}, "Reset"),
         h("div", { class: "actions" }, danger("Cancella giocatori e partite", "/admin/reset-game", "Gioco azzerato."),
           danger("Azzera la gara (cancella segnalazioni e punteggi)", "/admin/reset-contest", "Gara azzerata."))));

@@ -1,4 +1,5 @@
 import { API_BASE } from "./config.js";
+import { outsiderNotice } from "./ui.js";
 
 const KEY = "gceb.session";
 
@@ -43,6 +44,10 @@ export async function api(path, { method = "GET", body, query } = {}) {
     if (res.status === 401 && session.token && path !== "/auth/login") {
       session.clear();
       window.location.hash = "#/login";
+    }
+    if (res.status === 403 && data.code === "NOT_COMPANY_EMAIL") {
+      session.clear();
+      outsiderNotice(data.detail);
     }
     const detail = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join(", ") : data.detail;
     throw new ApiError(res.status, data.code || "VALIDATION_ERROR", detail);

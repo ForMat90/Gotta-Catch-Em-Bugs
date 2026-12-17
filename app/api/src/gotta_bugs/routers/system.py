@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import os
+import time
+
 import yaml
 from fastapi import APIRouter, Request
 from fastapi.responses import PlainTextResponse
@@ -8,13 +11,15 @@ from .. import __version__, metrics
 from ..db import get_db
 
 router = APIRouter(tags=["system"])
+# Changes at every deploy: an open page compares it and reloads, so it never mixes old pages with a new server.
+BUILD = (os.getenv("RENDER_GIT_COMMIT") or str(int(time.time())))[:12]
 
 
 @router.get("/health", summary="Stato del servizio e del database")
 def health() -> dict:
     db = get_db()
     db.ping()
-    return {"status": "ok", "database": "in-memory" if db.in_memory else "mongodb", "version": __version__}
+    return {"status": "ok", "database": "in-memory" if db.in_memory else "mongodb", "version": __version__, "build": BUILD}
 
 
 @router.get("/metrics", summary="Richieste in corso e servite, per endpoint (utile nei test di carico)")
