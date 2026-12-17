@@ -45,7 +45,7 @@ SCREENSHOT_RE = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$
 
 
 def report_out(r: dict, admin: bool = True) -> dict:
-    hidden = ("fingerprint",) if admin else ("fingerprint", "trainer_id", "trainer_name")  # only the admin sees who reported
+    hidden = ("fingerprint",) if admin else ("fingerprint", "trainer_id", "trainer_name", "created_at", "decided_at")  # who and when: admin only
     return {k: (sid(v) if k in ("_id", "trainer_id") else v) for k, v in r.items() if k not in hidden} | {
         "id": sid(r["_id"]), "section_name": rules.SECTIONS.get(r["section"], r["section"])}
 
@@ -180,8 +180,8 @@ def automation(squad: str | None = None, trainer: dict = Depends(current_trainer
             row["found_by_you"] = True
         if r["phase"] == 2 and r["squad"] == squad and not (r["status"] == "DUPLICATE" and row["proof"]):  # a repeat never hides the real proof
             row["proof"] = {"id": sid(r["_id"]), "status": r["status"], "test_name": r.get("test_name"), "points": r.get("points", 0),
-                            "value": r.get("value"), "message": r.get("message"), "at": r["created_at"],
-                            **({"trainer_name": r.get("trainer_name")} if admin else {})}
+                            "value": r.get("value"), "message": r.get("message"),
+                            **({"trainer_name": r.get("trainer_name"), "at": r["created_at"]} if admin else {})}
     return {"phase": contest_settings()["phase"], "squad": squad, "squad_name": SQUADS[squad], "category": category,
             "points": PROOF_POINTS[category], "bugs": sorted(rows.values(), key=lambda x: (x["section"], x["rule"]))}
 

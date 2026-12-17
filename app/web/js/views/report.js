@@ -90,8 +90,8 @@ export async function reportView() {
   const refresh = async () => {
     const rows = await api("/reports");
     list.replaceChildren(...rows.map((r) => h("tr", { testid: `report-${r.id}`, "data-status": r.status },
-      h("td", {}, fmtTime(r.created_at)), h("td", {}, `Fase ${r.phase}`), h("td", {}, r.section_name), h("td", {}, h("code", {}, r.rule)),
-      h("td", {}, r.phase === 2 ? (r.test_name || r.title) : r.title, " ", screenshotButton(r)), isAdmin ? h("td", {}, r.trainer_name || "—") : null, h("td", {}, STATUS[r.status] || r.status), h("td", {}, r.points > 0 ? `+${r.points}` : r.points))));
+      isAdmin ? h("td", {}, fmtTime(r.created_at)) : null, h("td", {}, `Fase ${r.phase}`), h("td", {}, r.section_name), h("td", {}, h("code", {}, r.rule)),
+      h("td", {}, r.phase === 2 ? (r.test_name || r.title) : r.title, " ", screenshotButton(r)), h("td", {}, SQUAD_LABEL[r.squad] || r.squad), h("td", {}, STATUS[r.status] || r.status), h("td", {}, r.points > 0 ? `+${r.points}` : r.points))));
   };
 
   const form = h("form", { class: "card form form-wide", id: "report-form", testid: "report-form", novalidate: true },
@@ -131,5 +131,5 @@ export async function reportView() {
     contest.phase === 2 ? null : form,
     h("h2", {}, isAdmin ? "Tutte le segnalazioni" : "Le segnalazioni della tua squadra"),
     h("table", { class: "card table", id: "report-table", testid: "report-table" },
-      h("thead", {}, h("tr", {}, ["Quando", "Fase", "Sezione", "Regola", "Titolo", ...(isAdmin ? ["Chi"] : []), "Esito", "Punti"].map((t) => h("th", { scope: "col" }, t)))), list));
+      h("thead", {}, h("tr", {}, [...(isAdmin ? ["Quando"] : []), "Fase", "Sezione", "Regola", "Titolo", "Squadra", "Esito", "Punti"].map((t) => h("th", { scope: "col" }, t)))), list));
 }
