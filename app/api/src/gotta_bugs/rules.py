@@ -164,6 +164,21 @@ def fingerprint(section: str, code: str) -> str:
     return hashlib.sha256(f"{_SALT}|{section}|{code}".encode()).hexdigest()[:16]
 
 
+def is_bonus(fp: str | None) -> bool:
+    """The two 20-point bugs (the hidden bonus and the special one): where they are is never shown to the other squads."""
+    return bool(fp) and (fp == SPECIAL_FP or _FINGERPRINTS.get(fp) == "b")
+
+
+BONUS_SECTION = ("BONUS", "🎁 Bug bonus (sezione nascosta)")
+
+
+def public_section(r: dict) -> tuple[str, str]:
+    """Section id and name as the other squads may see them."""
+    if is_bonus(r.get("fingerprint")):
+        return BONUS_SECTION
+    return r["section"], SECTIONS.get(r["section"], r["section"])
+
+
 def classify(section: str, code: str) -> str | None:
     """Returns 'f' (functional/visual), 'c' (load), 'b' (hidden bonus) or None if the pair hides no bug."""
     return _FINGERPRINTS.get(fingerprint(section, code))

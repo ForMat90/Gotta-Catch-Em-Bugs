@@ -108,7 +108,21 @@ function backups(list, call, draw) {
     h("div", { class: "actions" }, file, upload));
 }
 
-function allReports(all, decide, remove, players, assign) {
+// A wrong report that only picked the wrong section or rule: move it to the right one, it gets the normal points.
+function fixRule(r, rules, fix) {
+  const section = h("select", { class: "input", testid: "fix-section" }, rules.sections.map((s) => h("option", { value: s.id, selected: s.id === r.section }, s.name)));
+  const rule = h("select", { class: "input", testid: "fix-rule" });
+  const fill = () => rule.replaceChildren(...[...rules.general, ...(rules.by_section[section.value] || [])].map((x) => h("option", { value: x.code }, `${x.code} — ${x.text}`)));
+  section.addEventListener("change", fill); fill();
+  const go = h("button", { type: "button", class: "btn btn-primary", testid: "fix-send" }, "Sposta");
+  go.addEventListener("click", () => fix(r.id, section.value, rule.value)());
+  const box = h("div", { class: "fix-box", hidden: true }, section, rule, go);
+  const open = h("button", { type: "button", class: "btn btn-ghost", testid: "admin-report-fix", title: "Sezione o regola sbagliate ma il bug c'è: spostala su quelle giuste e prende i punti normali" }, "Correggi regola");
+  open.addEventListener("click", () => { box.hidden = !box.hidden; });
+  return h("div", {}, open, box);
+}
+
+function allReports(all, decide, remove, players, assign, rules, fix) {
   const squads = ["robot", "playwright", "performance"]; // the three contest squads
   const sum = (k) => {
     const mine = all.filter((r) => r.squad === k), p1 = mine.filter((r) => r.phase === 1);
@@ -117,23 +131,38 @@ function allReports(all, decide, remove, players, assign) {
   };
   const filter = h("select", { class: "input", id: "admin-reports-squad", testid: "admin-reports-squad" },
     h("option", { value: "" }, "Tutte le squadre"), squads.map((k) => h("option", { value: k }, SQUAD_LABEL[k])));
+  const search = h("input", { class: "input", id: "admin-reports-search", testid: "admin-reports-search", type: "search",
+    placeholder: "Cerca: titolo, regola, nome, email, sezione…" });
+  const statusFilter = h("select", { class: "input", id: "admin-reports-status", testid: "admin-reports-status" },
+    h("option", { value: "" }, "Tutti gli esiti"), [...new Set(all.map((r) => r.status))].map((s) => h("option", { value: s }, STATUS_LABEL[s] || s)));
+  const count = h("span", { class: "muted small", testid: "admin-reports-count" });
+  const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const matches = (r) => {
+    const words = norm(search.value).split(/\s+/).filter(Boolean);
+    const text = norm([r.title, r.test_name, `${r.section}:${r.rule}`, r.section_name, r.trainer_name, r.trainer_email, SQUAD_LABEL[r.squad], STATUS_LABEL[r.status]].join(" "));
+    return words.every((w) => text.includes(w));
+  };
   const body = h("tbody", {});
-  const fill = () => body.replaceChildren(...all.filter((r) => !filter.value || r.squad === filter.value).map((r) => h("tr", { testid: "admin-report-row", "data-status": r.status },
+  const fill = () => { const rows = all.filter((r) => (!filter.value || r.squad === filter.value) && (!statusFilter.value || r.status === statusFilter.value) && matches(r));
+    count.textContent = `${rows.length} di ${all.length}`;
+    body.replaceChildren(...rows.map((r) => h("tr", { testid: "admin-report-row", "data-status": r.status },
     h("td", {}, fmtTime(r.created_at)), h("td", {}, `F${r.phase}`), h("td", {}, SQUAD_LABEL[r.squad] || r.squad), h("td", {}, whoCell(r, players, assign)),
     h("td", {}, h("code", {}, `${r.section}:${r.rule}`)), h("td", {}, r.title || "—", " ", screenshotButton(r)),
     h("td", {}, r.manual ? "confermato dal TL" : STATUS_LABEL[r.status] || r.status, r.late ? " (dopo un'altra squadra)" : ""),
     h("td", {}, r.status === "PENDING" ? `(+${r.value})` : `${(r.points || 0) > 0 ? "+" : ""}${r.points || 0}`),
     h("td", {}, r.status === "CONFIRMED" ? h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", testid: "admin-report-revoke", onclick: decide(r.id, "revoke") }, "Annulla") : "",
+      r.status === "WRONG" && r.phase === 1 ? fixRule(r, rules, fix) : "",
       r.status === "WRONG" ? h("button", { type: "button", class: "btn btn-ghost", testid: "admin-report-validate", title: "Il bug c'è davvero: diventa confermato dal TL, +5 al posto di −2", onclick: decide(r.id, "validate") }, "Convalida") : "",
-      " ", removeButton(r, remove)))));
-  filter.addEventListener("change", fill); fill();
+      " ", removeButton(r, remove))))); };
+  filter.addEventListener("change", fill); statusFilter.addEventListener("change", fill); search.addEventListener("input", fill); fill();
   return h("section", { class: "card", id: "admin-all-reports", testid: "admin-all-reports" },
     h("h2", {}, `Tutte le segnalazioni (${all.length})`),
-    h("p", { class: "muted small" }, "Ogni segnalazione di ogni squadra, anche quelle che non hanno preso punti. Se una segnalazione confermata non descrive davvero il bug, premi Annulla: la squadra prende −2 al posto dei punti. Se una segnalazione data per sbagliata invece è giusta, premi Convalida: diventa confermata dal TL, +5 al posto di −2. Se è stata inviata per errore (una prova, un doppio invio), premi Elimina: sparisce con i suoi punti, come se non fosse mai stata inviata."),
+    h("p", { class: "muted small" }, "Ogni segnalazione di ogni squadra, anche quelle che non hanno preso punti. Se una segnalazione confermata non descrive davvero il bug, premi Annulla: la squadra prende −2 al posto dei punti. Se il bug c'è ma hanno scelto sezione o regola sbagliate, premi Correggi regola e scegli quelle giuste: prende i punti normali (+5 se primi, +3 se dopo un'altra squadra, 0 se l'avevano già segnalato). Se una segnalazione data per sbagliata è giusta ma il bug non è tra quelli piantati, premi Convalida: diventa confermata dal TL, +5 al posto di −2. Se è stata inviata per errore (una prova, un doppio invio), premi Elimina: sparisce con i suoi punti, come se non fosse mai stata inviata."),
     h("table", { class: "table", id: "admin-squad-summary", testid: "admin-squad-summary" },
       h("thead", {}, h("tr", {}, ["Squadra", "Segnalazioni", "Primi (+5)", "Dopo altri (+3)", "Già segnalati (0)", "Sbagliati o annullati (−2)"].map((t) => h("th", {}, t)))),
       h("tbody", {}, squads.map((k) => { const s = sum(k); return h("tr", {}, h("td", {}, h("strong", {}, SQUAD_LABEL[k])), h("td", {}, s.total), h("td", {}, s.first), h("td", {}, s.late), h("td", {}, s.dup), h("td", {}, s.wrong)); }))),
-    h("label", { class: "field" }, "Mostra", filter),
+    h("div", { class: "grid grid-3 report-filters" }, h("label", { class: "field" }, "Squadra", filter), h("label", { class: "field" }, "Esito", statusFilter),
+      h("label", { class: "field" }, "Cerca", search)), count,
     h("div", { class: "table-scroll" }, h("table", { class: "table" },
       h("thead", {}, h("tr", {}, ["Quando", "Fase", "Squadra", "Chi", "Regola", "Titolo", "Esito", "Punti", ""].map((t) => h("th", {}, t)))), body)));
 }
@@ -182,6 +211,10 @@ export async function adminView() {
       try { await api(`/admin/reports/${id}/${action}`, { method: "POST" }); toast({ approve: "Approvata.", reject: "Respinta.", revoke: "Annullata: -2 punti, il bug torna libero.", validate: "Convalidata: +5 punti al posto di −2." }[action]); draw(); }
       catch (err) { toast(err.message, "error"); }
     };
+    const fix = (id, section, rule) => async () => {
+      try { const r = await api(`/admin/reports/${id}/fix-rule`, { method: "POST", body: { section, rule } }); toast(r.message, r.points > 0 ? "ok" : "info"); draw(); }
+      catch (err) { toast(err.message, "error"); }
+    };
     const assign = (id, trainerId) => async () => {
       try { await api(`/admin/reports/${id}/assign`, { method: "POST", body: { trainer_id: trainerId } }); toast("Segnalazione attribuita.", "ok"); draw(); }
       catch (err) { toast(err.message, "error"); }
@@ -215,7 +248,7 @@ export async function adminView() {
           h("td", {}, h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", onclick: decide(r.id, "revoke") }, "Annulla"))))))
           : h("p", { class: "muted" }, "Nessun bug confermato.")),
       manualBug(rules.sections, call, players),
-      allReports(all, decide, remove, players, assign),
+      allReports(all, decide, remove, players, assign, rules, fix),
       h("section", { class: "card" }, h("h2", {}, `Catalogo dei bug (${bugs.filter((b) => b.found_by).length} trovati in Fase 1)`),
         h("p", { class: "muted small" }, "Solo per te: la descrizione ufficiale di ogni bug accanto alla segnalazione della squadra che l'ha preso, per controllare che corrispondano."),
         h("table", { class: "table", id: "admin-bug-catalog", testid: "admin-bug-catalog" },

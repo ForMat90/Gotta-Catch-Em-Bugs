@@ -459,3 +459,5 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 .news-strip { display: block; width: fit-content; max-width: calc(100% - 32px); margin: 8px auto 0; padding: 6px 16px; border: 1px dashed #facc15;
   border-radius: 999px; color: #fde68a; font-size: .85rem; text-align: center; animation: news-glow 2.4s ease-in-out infinite; }
 @keyframes news-glow { 0%, 100% { box-shadow: 0 0 0 #facc1500; } 50% { box-shadow: 0 0 14px #facc1555; } }
+.fix-box { display: grid; gap: 6px; margin: 6px 0; width: 220px; }
+.fix-box select { width: 100%; max-width: 220px; font-size: .8rem; padding: 6px 8px; }

@@ -71,6 +71,34 @@ def get_contest() -> dict:
             "squads": [{"id": k, "name": v} for k, v in SQUADS.items()]}
 
 
+def score_phase1(db, report: dict, fp: str, kind: str, squad: str, section: str) -> None:
+    """Phase 1 points for a bug that exists: the squad's first time +5 (+20 the two bonus bugs), +3 if another squad was first, 0 if repeated."""
+    # Each squad scores a bug once: +5 (+20 the bonus) to the first squad, +3 to each squad that finds it after.
+    try:
+        db.claims.insert_one({"_id": f"{fp}:{squad}", "squad": squad, "at": now()})
+        mine_first = True
+    except DuplicateKeyError:
+        mine_first = False
+    if not mine_first:
+        report.update(status="DUPLICATE", points=0, message="La tua squadra ha già segnalato questo bug: 0 punti.")
+    else:
+        try:
+            db.claims.insert_one({"_id": fp, "squad": squad, "section": section, "kind": kind, "at": now()})
+            if kind == "b" or fp == rules.SPECIAL_FP:
+                report.update(status="CONFIRMED", points=HIDDEN_BONUS_POINTS,
+                              message="Hai trovato il BUG BONUS NASCOSTO! +20 punti per la tua squadra." if kind == "b"
+                              else "Hai trovato il SECONDO BUG SPECIALE! +20 punti per la tua squadra.")
+            else:
+                report.update(status="CONFIRMED", points=FIND_POINTS, message="Bug confermato! +5 punti per la tua squadra.")
+        except DuplicateKeyError:
+            owner = (db.claims.find_one({"_id": fp}) or {}).get("squad")
+            if owner == squad:
+                report.update(status="DUPLICATE", points=0, message="La tua squadra ha già segnalato questo bug: 0 punti.")
+            else:
+                report.update(status="CONFIRMED", late=True, points=LATE_FIND_POINTS,
+                              message=f"Bug confermato, ma l'ha già trovato un'altra squadra: +{LATE_FIND_POINTS} punti per la tua squadra.")
+
+
 @router.post("/reports", status_code=status.HTTP_201_CREATED, summary="Segnala un bug (Fase 1) o la sua prova automatica (Fase 2)")
 def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> dict:
     db = get_db()
@@ -108,30 +136,7 @@ def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> d
     elif phase == 1 and kind == "c":
         report.update(status="LOAD", points=0, message="È un bug di carico: vale nella Fase 2, per la squadra k6/JMeter.")
     elif phase == 1:
-        # Each squad scores a bug once: +5 (+20 the bonus) to the first squad, +3 to each squad that finds it after.
-        try:
-            db.claims.insert_one({"_id": f"{fp}:{squad}", "squad": squad, "at": now()})
-            mine_first = True
-        except DuplicateKeyError:
-            mine_first = False
-        if not mine_first:
-            report.update(status="DUPLICATE", points=0, message="La tua squadra ha già segnalato questo bug: 0 punti.")
-        else:
-            try:
-                db.claims.insert_one({"_id": fp, "squad": squad, "section": section, "kind": kind, "at": now()})
-                if kind == "b" or fp == rules.SPECIAL_FP:
-                    report.update(status="CONFIRMED", points=HIDDEN_BONUS_POINTS,
-                                  message="Hai trovato il BUG BONUS NASCOSTO! +20 punti per la tua squadra." if kind == "b"
-                                  else "Hai trovato il SECONDO BUG SPECIALE! +20 punti per la tua squadra.")
-                else:
-                    report.update(status="CONFIRMED", points=FIND_POINTS, message="Bug confermato! +5 punti per la tua squadra.")
-            except DuplicateKeyError:
-                owner = (db.claims.find_one({"_id": fp}) or {}).get("squad")
-                if owner == squad:
-                    report.update(status="DUPLICATE", points=0, message="La tua squadra ha già segnalato questo bug: 0 punti.")
-                else:
-                    report.update(status="CONFIRMED", late=True, points=LATE_FIND_POINTS,
-                                  message=f"Bug confermato, ma l'ha già trovato un'altra squadra: +{LATE_FIND_POINTS} punti per la tua squadra.")
+        score_phase1(db, report, fp, kind, squad, section)
     elif CATEGORY_OF_SQUAD[squad] != ("f" if kind == "b" else kind):
         report.update(status="OTHER_CATEGORY", points=0,
                       message="È un bug valido, ma nella Fase 2 conta solo per la categoria della tua squadra.")
@@ -226,7 +231,8 @@ def my_reports(trainer: dict = Depends(current_trainer)) -> list[dict]:
 
 
 def masked(r: dict) -> dict:
-    return {"id": sid(r["_id"]), "squad": r["squad"], "section": r["section"], "section_name": rules.SECTIONS.get(r["section"], r["section"]),
+    section, section_name = rules.public_section(r)  # a bonus bug never shows where it is
+    return {"id": sid(r["_id"]), "squad": r["squad"], "section": section, "section_name": section_name,
             "phase": r["phase"], "status": r["status"], "points": r.get("points", 0), "date": r["created_at"].date().isoformat(), "hidden": True}
 
 
@@ -254,14 +260,14 @@ def scoreboard() -> dict:
     squads.sort(key=lambda x: -x["total"])
     # Public: only squad, section, phase and the day. Never the rule, the title or the time, so nobody can copy a find.
     day = lambda r: r["created_at"].date().isoformat()
-    feed = [{"squad": SQUADS[r["squad"]], "section": rules.SECTIONS.get(r["section"], r["section"]),
+    feed = [{"squad": SQUADS[r["squad"]], "section": rules.public_section(r)[1],
              "phase": r["phase"], "date": day(r), "kind": r["status"]}
             for r in sorted(reports, key=lambda r: r["created_at"], reverse=True)
             if r["status"] in ("CONFIRMED", "APPROVED")][:20]
     from .backup import auto_snapshot
     auto_snapshot()
     claims = list(db.claims.find({}))  # a list: it is read more than once
-    found = [{"section": r["section"], "section_name": rules.SECTIONS.get(r["section"], r["section"]),
+    found = [{"section": rules.public_section(r)[0], "section_name": rules.public_section(r)[1],
               "squad": r["squad"], "squad_name": SQUADS[r["squad"]], "phase": r["phase"],
               "points": r["points"], "status": r["status"], "date": day(r)}
              for r in sorted(reports, key=lambda r: r["created_at"]) if r["status"] in ("CONFIRMED", "APPROVED", "WRONG", "REVOKED")]

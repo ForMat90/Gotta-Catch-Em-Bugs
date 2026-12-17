@@ -12,7 +12,8 @@ from ..security import admin_trainer, is_outsider
 from ..services import SQUADS, now
 from ..rules import SECTIONS
 from .backup import snapshot
-from .contest import PHASES, contest_settings, report_out
+from .. import rules
+from .contest import PHASES, contest_settings, report_out, score_phase1
 from .legendary import current_event
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(admin_trainer)], include_in_schema=False)  # not listed in Swagger
@@ -109,6 +110,35 @@ def validate(report_id: str, body: ValidateIn | None = None) -> dict:
     points = (body or ValidateIn()).points
     db.reports.update_one({"_id": r["_id"]}, {"$set": {"status": "CONFIRMED", "manual": True, "points": points, "decided_at": now(),
                                                       "message": f"Convalidata dal TL: il bug c'è. +{points} punti."}})
+    return report_out(db.reports.find_one({"_id": r["_id"]}))
+
+
+class FixRuleIn(BaseModel):
+    section: str
+    rule: str
+
+
+@router.post("/reports/{report_id}/fix-rule", summary="Una segnalazione sbagliata solo per sezione o regola: la sposti su quella giusta e prende i punti normali")
+def fix_rule(report_id: str, body: FixRuleIn) -> dict:
+    db = get_db()
+    r = db.reports.find_one({"_id": oid(report_id, "REPORT")})
+    if r is None:
+        raise GameError(404, "REPORT_NOT_FOUND", "Segnalazione non trovata.")
+    if r["status"] != "WRONG" or r.get("phase") != 1:
+        raise GameError(409, "NOT_WRONG", "Si possono correggere solo le segnalazioni sbagliate della Fase 1.")
+    section, code = body.section.strip().upper(), body.rule.strip().upper()
+    if not rules.valid_rule(section, code):
+        raise GameError(422, "INVALID_RULE", "Questa regola non esiste per la sezione scelta.")
+    fp, kind = rules.fingerprint(section, code), rules.classify(section, code)
+    if kind is None:
+        raise GameError(422, "NO_BUG_THERE", "In questa sezione e regola non c'è un bug: scegli quelle giuste.")
+    update = {"section": section, "rule": code, "fingerprint": fp, "fixed_from": f"{r['section']}:{r['rule']}", "decided_at": now()}
+    if kind == "c":
+        update.update(status="LOAD", points=0, message="È un bug di carico: vale nella Fase 2.")
+    else:
+        score_phase1(db, update, fp, kind, r["squad"], section)  # same points as if it had been sent right: first +5, later +3, repeat 0
+    update["message"] = "Regola corretta dal TL. " + update.get("message", "")
+    db.reports.update_one({"_id": r["_id"]}, {"$set": update})
     return report_out(db.reports.find_one({"_id": r["_id"]}))
 
 
