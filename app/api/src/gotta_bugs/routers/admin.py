@@ -11,7 +11,6 @@ from ..errors import GameError
 from ..security import admin_trainer, is_outsider
 from ..services import SQUADS, now
 from ..rules import SECTIONS
-from .backup import snapshot
 from .. import rules
 from .contest import PHASES, contest_settings, report_out, score_phase1
 from .legendary import current_event
@@ -234,10 +233,6 @@ def revoke(report_id: str) -> dict:
 @router.delete("/reports/{report_id}",
                summary="Elimina una segnalazione inviata per errore: sparisce come se non fosse mai stata inviata (anche i suoi punti, +/-)")
 def delete_report(report_id: str) -> dict:
-    try:  # a safety copy first; if it cannot be made, the delete goes ahead anyway
-        snapshot("prima di eliminare una segnalazione")
-    except Exception:  # noqa: BLE001
-        pass
     db = get_db()
     r = db.reports.find_one({"_id": oid(report_id, "REPORT")})
     if r is None:
@@ -277,7 +272,6 @@ def legendary_reset() -> dict:
 
 @router.post("/reset-game", summary="Cancella giocatori e dati di gioco (tiene admin, allenatori del gioco e segnalazioni)")
 def reset_game() -> dict:
-    snapshot("prima di «Azzera il gioco»")
     db = get_db()
     keep = [t["_id"] for t in db.trainers.find({"$or": [{"role": "admin"}, {"system": True}, {"npc": True}]})]
     removed = db.trainers.delete_many({"_id": {"$nin": keep}}).deleted_count
@@ -289,7 +283,6 @@ def reset_game() -> dict:
 
 @router.post("/reset-contest", summary="Cancella segnalazioni e punteggi della gara")
 def reset_contest() -> dict:
-    snapshot("prima di «Azzera la gara»")
     db = get_db()
     db.reports.delete_many({})
     db.report_images.delete_many({})

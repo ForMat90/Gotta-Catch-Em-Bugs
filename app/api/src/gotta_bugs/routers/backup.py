@@ -1,12 +1,14 @@
-"""Backups of the game data (admin only): automatic snapshots kept in the database, download and restore.
+"""Backups of the game data (admin only): one automatic copy a day (at 13:00, it replaces the previous one)
+and at most 5 manual copies (the newest takes the place of the oldest). Download and restore.
 
-Screenshots of the reports are left out (they are heavy); everything else is in: players, Bugmon, reports, points, settings.
+Everything is in: players, Bugmon, reports with their screenshots, points, settings, matches, encounters.
+A copy is saved in pieces (backup_chunks), because one MongoDB record holds at most 16 MB.
 """
 from __future__ import annotations
 
 import json
 import threading
-from datetime import timedelta
+from datetime import datetime, time as dtime
 from zoneinfo import ZoneInfo
 
 from bson import json_util
@@ -20,57 +22,90 @@ from ..services import now
 
 router = APIRouter(prefix="/admin/backups", tags=["admin"], dependencies=[Depends(admin_trainer)], include_in_schema=False)
 
-# Left out: the copies themselves, the screenshots, and the throwaway records that load tests pile up.
-SKIP = {"backups", "report_images", "encounters", "battles", "legendary_attempts", "system.indexes"}
-# Three separate groups of 5 copies: one never pushes out the others. In each group the oldest copy goes first.
-KEEP = 5
-AUTO_EVERY = timedelta(days=1)  # the automatic copy: once a day
-KINDS = ("automatico", "manuale", "sicurezza")  # sicurezza = made by the site itself before a reset, a delete or a restore
+SKIP = {"backups", "backup_chunks"}   # only the copies themselves stay out
+CHUNK = 8_000_000                    # characters per piece, well under the 16 MB of a MongoDB record
+MANUAL_KEEP = 5                 # manual copies: the newest takes the place of the oldest
+AUTO_AT = dtime(13, 0)          # the automatic copy: every day at 13:00 (Rome), only one is kept
+ROME = ZoneInfo("Europe/Rome")
 
 
 def _collections(db) -> list[str]:
-    return sorted(n for n in db._raw_db.list_collection_names() if n not in SKIP)
+    return sorted(n for n in db._raw_db.list_collection_names() if n not in SKIP and not n.startswith("system."))
 
 
 def _dump(db) -> dict:
     return {name: getattr(db, name).find({}) for name in _collections(db)}
 
 
-def snapshot(reason: str, kind: str = "sicurezza") -> dict:
-    """Save a copy of the game data in the database: the last KEEP of each kind stay."""
+def snapshot(reason: str, kind: str) -> dict:
+    """Save a copy of the game data in the database. Automatic: only the newest stays. Manual: the newest 5 stay."""
     db = get_db()
     data = _dump(db)
-    doc = {"at": now(), "kind": kind, "reason": reason, "counts": {k: len(v) for k, v in data.items()}, "data": json_util.dumps(data)}
+    text = json_util.dumps(data)
+    doc = {"at": now(), "kind": kind, "reason": reason, "counts": {k: len(v) for k, v in data.items()}, "size": len(text), "chunked": True}
     try:
         doc["_id"] = db.backups.insert_one(doc)
-    except Exception as err:  # noqa: BLE001 - e.g. a copy bigger than what one MongoDB record can hold
+        for n, start in enumerate(range(0, len(text), CHUNK)):
+            db.backup_chunks.insert_one({"backup_id": doc["_id"], "n": n, "text": text[start:start + CHUNK]})
+    except Exception as err:  # noqa: BLE001 - e.g. the database is full
+        if doc.get("_id"):
+            _drop(doc["_id"])
         raise GameError(507, "BACKUP_FAILED", f"Copia non riuscita: {err}")
-    for old in db.backups.find(_of_kind(kind), sort=[("at", -1)], projection={"_id": 1})[KEEP:]:
-        db.backups.delete_one({"_id": old["_id"]})
+    _prune()
     return {"id": str(doc["_id"]), "at": doc["at"], "kind": kind, "reason": reason, "counts": doc["counts"]}
 
 
-def _of_kind(kind: str) -> dict:
-    # copies made before the groups existed: the automatic ones count as automatic, the rest by their reason
-    if kind == "automatico":
-        return {"$or": [{"kind": "automatico"}, {"kind": {"$exists": False}, "reason": "automatico"}]}
-    if kind == "manuale":
-        return {"$or": [{"kind": "manuale"}, {"kind": {"$exists": False}, "reason": "manuale"}]}
-    return {"$or": [{"kind": "sicurezza"}, {"kind": {"$exists": False}, "reason": {"$nin": ["automatico", "manuale"]}}]}
+def _prune() -> None:
+    """Only the copies that should exist: the newest automatic one and the newest 5 manual ones. Anything else goes."""
+    db = get_db()
+    keep = {"automatico": 1, "manuale": MANUAL_KEEP}
+    seen = {"automatico": 0, "manuale": 0}
+    for b in db.backups.find({}, sort=[("at", -1)], projection={"_id": 1, "kind": 1, "reason": 1}):
+        kind = _kind(b)
+        if kind in keep and seen[kind] < keep[kind]:
+            seen[kind] += 1
+        else:
+            _drop(b["_id"])
+
+
+def _drop(backup_id) -> None:
+    db = get_db()
+    db.backup_chunks.delete_many({"backup_id": backup_id})
+    db.backups.delete_one({"_id": backup_id})
+
+
+def _text(b: dict) -> str:
+    """The whole copy as JSON text: joined from its pieces (or, for the first copies, from the record itself)."""
+    if not b.get("chunked"):
+        return b.get("data", "{}")
+    return "".join(c["text"] for c in get_db().backup_chunks.find({"backup_id": b["_id"]}, sort=[("n", 1)]))
+
+
+def _kind(b: dict) -> str | None:
+    if b.get("kind") in ("automatico", "manuale"):
+        return b["kind"]
+    if not b.get("kind") and b.get("reason") in ("automatico", "manuale"):  # copies from the first version
+        return b["reason"]
+    return None
 
 
 _auto_lock = threading.Lock()
 
 
 def auto_snapshot() -> None:
-    """Called by reports, the scoreboard and the admin page: one automatic copy a day. A failure never blocks the game."""
+    """Called by reports, the scoreboard and the admin page: after 13:00, if today's copy is missing, it is made
+    (and replaces yesterday's). The site sleeps when nobody uses it, so the copy is made at the first visit after 13:00."""
+    current = now().astimezone(ROME)
+    due = datetime.combine(current.date(), AUTO_AT, tzinfo=ROME)
+    if current < due:
+        return
     if not _auto_lock.acquire(blocking=False):  # another request is already making it
         return
     try:
-        last = get_db().backups.find(_of_kind("automatico"), sort=[("at", -1)], limit=1, projection={"at": 1})
-        if not last or now() - last[0]["at"] > AUTO_EVERY:
-            snapshot("copia del giorno", "automatico")
-    except Exception:  # noqa: BLE001
+        last = [b for b in get_db().backups.find({}, sort=[("at", -1)], projection={"at": 1, "kind": 1, "reason": 1}) if _kind(b) == "automatico"][:1]
+        if not last or last[0]["at"] < due:
+            snapshot("copia delle 13", "automatico")
+    except Exception:  # noqa: BLE001 - a failed copy never blocks the game
         pass
     finally:
         _auto_lock.release()
@@ -80,7 +115,6 @@ def _restore(data: dict) -> dict:
     db = get_db()
     if not isinstance(data, dict) or "trainers" not in data or "reports" not in data:
         raise GameError(422, "INVALID_BACKUP", "Non è un file di backup del gioco.")
-    snapshot("prima del ripristino")  # the restore itself can be undone
     for name, docs in data.items():
         if name in SKIP:
             continue
@@ -94,11 +128,9 @@ def _restore(data: dict) -> dict:
 @router.get("", summary="Le copie salvate")
 def list_backups() -> list[dict]:
     auto_snapshot()
-    out = []
-    for kind in KINDS:
-        out += [{"id": str(b["_id"]), "at": b["at"], "kind": kind, "reason": b.get("reason"), "counts": b.get("counts", {})}
-                for b in get_db().backups.find(_of_kind(kind), sort=[("at", -1)], projection={"data": 0})]
-    return out
+    _prune()
+    return [{"id": str(b["_id"]), "at": b["at"], "kind": _kind(b), "reason": b.get("reason"), "counts": b.get("counts", {})}
+            for b in get_db().backups.find({}, sort=[("at", -1)], projection={"data": 0})]
 
 
 @router.post("", summary="Fa subito una copia")
@@ -112,7 +144,7 @@ def download(backup_id: str) -> Response:
     if b is None:
         raise GameError(404, "BACKUP_NOT_FOUND", "Copia non trovata.")
     name = f"gceb-backup-{b['at'].astimezone(ZoneInfo("Europe/Rome")).strftime('%Y%m%d-%H%M')}.json"
-    return Response(b["data"], media_type="application/json", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    return Response(_text(b), media_type="application/json", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @router.post("/{backup_id}/restore", summary="Ripristina una copia salvata (prima ne fa una dello stato attuale)")
@@ -120,7 +152,7 @@ def restore(backup_id: str) -> dict:
     b = get_db().backups.find_one({"_id": oid(backup_id, "BACKUP")})
     if b is None:
         raise GameError(404, "BACKUP_NOT_FOUND", "Copia non trovata.")
-    return _restore(json_util.loads(b["data"]))
+    return _restore(json_util.loads(_text(b)))
 
 
 @router.post("/upload", summary="Ripristina da un file di backup scaricato prima")

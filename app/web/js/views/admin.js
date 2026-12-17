@@ -69,7 +69,7 @@ function manualBug(sections, call, players) {
     h("label", { class: "field" }, "Chi l'ha trovato", who), h("label", { class: "field" }, "Il bug", title), send);
 }
 
-// Copies of the game data: one every 30 minutes while reports arrive, and one before every reset, delete or restore.
+// Copies of the game data: one automatic copy a day at 13:00 (only the latest is kept) and up to 5 manual ones.
 function backups(list, call, draw) {
   const auth = () => ({ Authorization: `Bearer ${session.token}` });
   const download = (b) => async () => {
@@ -79,7 +79,7 @@ function backups(list, call, draw) {
     document.body.append(a); a.click(); a.remove();
   };
   const restore = (b) => {
-    const sure = h("span", { hidden: true }, " Sicuro? Torna tutto com'era a quell'ora ",
+    const sure = h("span", { hidden: true }, " Sicuro? Torna tutto com'era a quell'ora e si perde quello che è successo dopo (se vuoi poter tornare indietro, prima fai una copia manuale) ",
       h("button", { type: "button", class: "btn btn-danger", testid: "backup-restore-yes", onclick: call(`/admin/backups/${b.id}/restore`, undefined, "Backup ripristinato.") }, "Sì"));
     return h("span", {}, h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", testid: "backup-restore", onclick: () => { sure.hidden = false; } }, "Ripristina"), sure);
   };
@@ -95,11 +95,12 @@ function backups(list, call, draw) {
   const sum = (c) => `${c.trainers || 0} allenatori · ${c.bugmons || 0} Bugmon · ${c.reports || 0} segnalazioni`;
   return h("section", { class: "card", id: "admin-backups", testid: "admin-backups" },
     h("h2", {}, "Copie di backup"),
-    h("p", { class: "muted small" }, "Tre gruppi separati, 5 copie ciascuno: quando un gruppo è pieno la copia nuova prende il posto della più vecchia di quel gruppo, mai di un altro. Automatiche: una al giorno. Manuali: quelle che fai tu. Di sicurezza: il sito le fa da solo prima di ogni azzeramento, eliminazione o ripristino. Dentro c'è tutto tranne gli screenshot."),
+    h("p", { class: "muted small" }, "Automatica: una al giorno alle 13, sostituisce quella del giorno prima (ne resta sempre una sola). Manuali: quelle che fai tu, al massimo 5: la sesta prende il posto della più vecchia. Le due non si toccano mai."),
+    h("p", { class: "muted small" }, "Ripristina rimette tutto com'era al momento della copia: giocatori e password, Bugmon (squadra e Centro), segnalazioni, punti e bug trovati, fase della gara, punti del TL e bonus, screenshot delle segnalazioni, sfide, battaglie, incontri e leggendario: tutto. Quello che è successo dopo la copia si perde."),
     h("div", { class: "actions" }, h("button", { type: "button", class: "btn btn-primary", id: "backup-now", testid: "backup-now", onclick: call("/admin/backups", undefined, "Copia fatta.") }, "Fai una copia adesso")),
-    [["automatico", "Automatiche (una al giorno)"], ["manuale", "Manuali"], ["sicurezza", "Di sicurezza"]].map(([kind, label]) => {
+    [["automatico", "Automatica (ogni giorno alle 13)", 1], ["manuale", "Manuali", 5]].map(([kind, label, max]) => {
       const mine = list.filter((b) => b.kind === kind);
-      return [h("h3", {}, `${label} · ${mine.length}/5`), mine.length ? h("table", { class: "table", testid: `backup-list-${kind}` },
+      return [h("h3", {}, `${label} · ${mine.length}/${max}`), mine.length ? h("table", { class: "table", testid: `backup-list-${kind}` },
         h("thead", {}, h("tr", {}, ["Quando", "Perché", "Cosa c'è", ""].map((t) => h("th", {}, t)))),
         h("tbody", {}, mine.map((b) => h("tr", { testid: "backup-row" }, h("td", {}, fmtTime(b.at)), h("td", {}, b.reason), h("td", {}, sum(b.counts)),
           h("td", {}, h("button", { type: "button", class: "btn btn-ghost", testid: "backup-download", onclick: download(b) }, "Scarica"), " ", restore(b))))))
