@@ -126,6 +126,22 @@ def revoke(report_id: str) -> dict:
     return report_out(r)
 
 
+@router.delete("/reports/{report_id}",
+               summary="Elimina una segnalazione inviata per errore: sparisce come se non fosse mai stata inviata (anche i suoi punti, +/-)")
+def delete_report(report_id: str) -> dict:
+    db = get_db()
+    r = db.reports.find_one({"_id": oid(report_id, "REPORT")})
+    if r is None:
+        raise GameError(404, "REPORT_NOT_FOUND", "Segnalazione non trovata.")
+    if r.get("phase") == 1 and r["status"] == "CONFIRMED":  # its claims go too: the bug is free again for this squad (and for all if it was the first)
+        db.claims.delete_one({"_id": f"{r['fingerprint']}:{r['squad']}"})
+        if not r.get("late"):
+            db.claims.delete_one({"_id": r["fingerprint"], "squad": r["squad"]})
+    db.reports.delete_one({"_id": r["_id"]})
+    db.report_images.delete_many({"report_id": r["_id"]})
+    return {"deleted": str(r["_id"]), "status": r["status"], "points": r.get("points", 0)}
+
+
 @router.post("/legendary/mode", summary="Evento leggendario: auto (orario), open (aperto ora), closed")
 def legendary_mode(body: LegendaryModeIn) -> dict:
     db = get_db()
