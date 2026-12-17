@@ -84,6 +84,12 @@ export function page(id, title, ...children) {
     h("h1", { class: "page-title", id: "page-title", testid: "page-title" }, title), ...children);
 }
 
+export function fmtDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
+  return d.toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "2-digit" });
+}
+
 export function fmtTime(iso) {
   try { return new Date(iso).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }); } catch { return iso; }
 }

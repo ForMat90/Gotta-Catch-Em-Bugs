@@ -47,7 +47,8 @@ SCREENSHOT_RE = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$
 def report_out(r: dict, admin: bool = True) -> dict:
     hidden = ("fingerprint",) if admin else ("fingerprint", "trainer_id", "trainer_name", "created_at", "decided_at")  # who and when: admin only
     return {k: (sid(v) if k in ("_id", "trainer_id") else v) for k, v in r.items() if k not in hidden} | {
-        "id": sid(r["_id"]), "section_name": rules.SECTIONS.get(r["section"], r["section"])}
+        "id": sid(r["_id"]), "section_name": rules.SECTIONS.get(r["section"], r["section"]),
+        "date": r["created_at"].date().isoformat() if r.get("created_at") else None}  # the day, never the time
 
 
 def rule_text(section: str, code: str) -> str:
@@ -235,14 +236,16 @@ def scoreboard() -> dict:
             "tl": tl, "bonus": bonus, "total": phase1_points + phase2_points + tl + bonus,
         })
     squads.sort(key=lambda x: -x["total"])
+    # Public: only squad, section, phase and the day. Never the rule, the title or the time, so nobody can copy a find.
+    day = lambda r: r["created_at"].date().isoformat()
     feed = [{"squad": SQUADS[r["squad"]], "section": rules.SECTIONS.get(r["section"], r["section"]),
-             "phase": r["phase"], "at": r["created_at"], "kind": r["status"]}
+             "phase": r["phase"], "date": day(r), "kind": r["status"]}
             for r in sorted(reports, key=lambda r: r["created_at"], reverse=True)
             if r["status"] in ("CONFIRMED", "APPROVED")][:20]
     claims = db.claims.find({})
-    found = [{"section": r["section"], "section_name": rules.SECTIONS.get(r["section"], r["section"]), "rule": r["rule"],
-              "squad": r["squad"], "squad_name": SQUADS[r["squad"]], "phase": r["phase"], "title": r["title"],
-              "points": r["points"], "status": r["status"], "at": r["created_at"]}
+    found = [{"section": r["section"], "section_name": rules.SECTIONS.get(r["section"], r["section"]),
+              "squad": r["squad"], "squad_name": SQUADS[r["squad"]], "phase": r["phase"],
+              "points": r["points"], "status": r["status"], "date": day(r)}
              for r in sorted(reports, key=lambda r: r["created_at"]) if r["status"] in ("CONFIRMED", "APPROVED", "WRONG", "REVOKED")]
     return {"phase": s["phase"], "phase_label": PHASES[s["phase"]], "squads": squads, "feed": feed, "found": found,
             "bugs": {"functional_total": sum(b["kind"] == "f" for b in catalog.bugs()),

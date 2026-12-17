@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { fmtTime, h, page } from "../ui.js";
+import { fmtDate, h, page } from "../ui.js";
 
 // A trophy over each card: gold, silver, bronze. Tied squads share the place; with no points yet, no trophies.
 const TROPHY = { 1: ["#f5c542", "#b8860b", "1° posto"], 2: ["#d7dce5", "#8a93a6", "2° posto"], 3: ["#d8894a", "#8a4b1f", "3° posto"] };
@@ -42,15 +42,15 @@ export async function scoreboardView() {
       h("div", { class: "grid squads", id: "squad-list", testid: "squad-list" }, ((pl) => sb.squads.map((s, i) => squadCard(s, pl[i])))(places(sb.squads))),
       h("h2", {}, "Ultime catture"),
       h("ul", { class: "list feed", id: "scoreboard-feed", testid: "scoreboard-feed" },
-        sb.feed.length ? sb.feed.map((f) => h("li", { class: "card row" }, h("span", { class: "muted small" }, fmtTime(f.at)),
+        sb.feed.length ? sb.feed.map((f) => h("li", { class: "card row" }, h("span", { class: "muted small" }, fmtDate(f.date)),
           h("strong", {}, f.squad), ` ha ${f.kind === "APPROVED" ? "automatizzato" : "trovato"} un bug in `, h("em", {}, f.section)))
           : [h("p", { class: "muted" }, "Ancora niente: la caccia sta per cominciare.")]),
       h("h2", {}, `Bug presi e segnalazioni sbagliate (${sb.found.filter((f) => ["CONFIRMED", "APPROVED"].includes(f.status)).length} presi · ${sb.found.filter((f) => ["WRONG", "REVOKED"].includes(f.status)).length} sbagliati)`),
       sb.found.length ? h("table", { class: "table", id: "found-bugs", testid: "found-bugs" },
-        h("thead", {}, h("tr", {}, ["Quando", "Fase", "Sezione · Regola", "Squadra", "Segnalazione", "Esito", "Punti"].map((t) => h("th", {}, t)))),
-        h("tbody", {}, sb.found.map((f, i) => h("tr", { id: `found-bug-${i + 1}`, testid: "found-bug", class: `status-${f.status.toLowerCase()}`, "data-status": f.status, "data-section": f.section, "data-rule": f.rule, "data-squad": f.squad },
-          h("td", {}, fmtTime(f.at)), h("td", {}, f.phase), h("td", {}, h("code", {}, `${f.section} · ${f.rule}`), " ", h("span", { class: "muted small" }, f.section_name)),
-          h("td", {}, f.squad_name), h("td", {}, f.title),
+        h("thead", {}, h("tr", {}, ["Data", "Fase", "Sezione", "Squadra", "Esito", "Punti"].map((t) => h("th", {}, t)))),
+        h("tbody", {}, sb.found.map((f, i) => h("tr", { id: `found-bug-${i + 1}`, testid: "found-bug", class: `status-${f.status.toLowerCase()}`, "data-status": f.status, "data-section": f.section, "data-squad": f.squad },
+          h("td", {}, fmtDate(f.date)), h("td", {}, `Fase ${f.phase}`), h("td", {}, f.section_name),
+          h("td", {}, f.squad_name),
           h("td", {}, { CONFIRMED: "✅ Trovato", APPROVED: "🤖 Automatizzato", WRONG: "❌ Sbagliato", REVOKED: "🚫 Annullato dal TL" }[f.status]),
           h("td", { class: f.points < 0 ? "c-red" : "c-lime" }, f.points > 0 ? `+${f.points}` : `${f.points}`)))))
         : h("p", { class: "muted" }, "Nessuna segnalazione, per ora."));
