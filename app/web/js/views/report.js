@@ -16,10 +16,10 @@ async function automationSection(rules, isAdmin) {
     STATUS[p.status] || p.status, p.status === "APPROVED" ? ` +${p.points}` : "") : h("span", { class: "muted" }, "da automatizzare");
   const draw = async () => {
     const data = await api("/automation", { query: isAdmin ? { squad: asSquad.value } : {} });
-    const send = (section, rule, nameInput, button) => async () => {
+    const send = (section, rule, nameInput, button, tlBug) => async () => {
       button.disabled = true;
       try {
-        const res = await api("/automation", { method: "POST", body: { section, rule, test_name: nameInput.value, squad: isAdmin ? asSquad.value : null } });
+        const res = await api("/automation", { method: "POST", body: { section, rule, test_name: nameInput.value, squad: isAdmin ? asSquad.value : null, tl_bug: tlBug || null } });
         toast(res.message, ["PENDING", "APPROVED"].includes(res.status) ? "ok" : "error");
         await draw();
       } catch (err) { toast(err.message, "error"); button.disabled = false; }
@@ -28,7 +28,7 @@ async function automationSection(rules, isAdmin) {
       const p = b.proof, open = !p || ["REJECTED", "OTHER_CATEGORY", "OTHER_SQUAD"].includes(p.status);
       const name = input(`automation-test-${i}`, { placeholder: "nome del test nella vostra repo", value: open ? "" : (p.test_name || ""), disabled: !open, maxlength: 200 });
       const btn = h("button", { type: "button", class: "btn btn-primary", testid: "automation-send", disabled: !open }, p && p.status === "REJECTED" ? "Rimanda" : "Invia");
-      btn.addEventListener("click", send(b.section, b.rule, name, btn));
+      btn.addEventListener("click", send(b.section, b.rule, name, btn, b.tl_bug));
       return h("tr", { testid: "automation-row", "data-rule": `${b.section}:${b.rule}` },
         h("td", {}, h("code", {}, `${b.section} · ${b.rule}`), b.found_by_you ? h("div", { class: "muted small" }, "trovato da voi") : null),
         h("td", {}, h("div", {}, b.rule_text), (b.found || []).length ? h("details", { class: "automation-found" },

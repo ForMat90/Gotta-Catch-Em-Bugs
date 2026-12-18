@@ -163,6 +163,12 @@ class AutomationIn(BaseModel):
     rule: str
     test_name: str = Field(min_length=3, max_length=200, description="Il nome del test nella repo della squadra")
     squad: str | None = Field(default=None, description="Solo per l'admin, per le prove")
+    tl_bug: str | None = Field(default=None, description="Per un bug fuori catalogo confermato dal TL: il suo id (dalla lista)")
+
+
+def _tl_key(report_id) -> str:
+    """Phase 2 key of a bug outside the catalog, confirmed by the TL: one per report."""
+    return f"tl-{sid(report_id)}"
 
 
 @router.get("/automation", summary="Fase 2: i bug da automatizzare per la tua squadra, con lo stato delle tue prove")
@@ -195,14 +201,51 @@ def automation(squad: str | None = None, trainer: dict = Depends(current_trainer
             row["proof"] = {"id": sid(r["_id"]), "status": r["status"], "test_name": r.get("test_name"), "points": r.get("points", 0),
                             "value": r.get("value"), "message": r.get("message"),
                             **({"trainer_name": r.get("trainer_name"), "at": r["created_at"]} if admin else {})}
+    # Bugs outside the catalog that the TL confirmed for this squad (by hand or with Convalida): they are this squad's to automate.
+    for r in db.reports.find({"phase": 1, "squad": squad, "status": "CONFIRMED", "manual": True}, sort=[("created_at", 1)]):
+        key = _tl_key(r["_id"])
+        row = {"section": r["section"], "section_name": rules.SECTIONS.get(r["section"], r["section"]), "rule": "TL", "tl_bug": sid(r["_id"]),
+               "rule_text": f"Bug fuori catalogo confermato dal TL: {r.get('title')}", "found_by_you": True,
+               "found": [{"squad_name": SQUADS[squad], "title": r.get("title"), "expected": r.get("expected"), "actual": r.get("actual")}], "proof": None}
+        for p in db.reports.find({"phase": 2, "squad": squad, "fingerprint": key}, sort=[("created_at", 1)]):
+            if not (p["status"] == "DUPLICATE" and row["proof"]):
+                row["proof"] = {"id": sid(p["_id"]), "status": p["status"], "test_name": p.get("test_name"), "points": p.get("points", 0),
+                                "value": p.get("value"), "message": p.get("message"),
+                                **({"trainer_name": p.get("trainer_name"), "at": p["created_at"]} if admin else {})}
+        rows[key] = row
     return {"phase": contest_settings()["phase"], "squad": squad, "squad_name": SQUADS[squad], "category": category,
             "points": PROOF_POINTS[category], "bugs": sorted(rows.values(), key=lambda x: (x["section"], x["rule"]))}
 
 
 @router.post("/automation", summary="Fase 2: indica il test automatico che dimostra un bug (il TL lo verifica)")
 def add_test(body: AutomationIn, trainer: dict = Depends(current_trainer)) -> dict:
+    if body.tl_bug:
+        return _tl_proof(body, trainer)
     return create_report(ReportIn(section=body.section, rule=body.rule, title=body.test_name[:120], test_name=body.test_name,
                                   squad=body.squad), trainer)
+
+
+def _tl_proof(body: AutomationIn, trainer: dict) -> dict:
+    """Phase 2 proof for a bug outside the catalog that the TL confirmed for this squad: same flow, +5 if approved."""
+    db = get_db()
+    admin = trainer.get("role") == "admin"
+    squad = body.squad if admin else trainer.get("squad")
+    if contest_settings()["phase"] != 2 and not admin:
+        raise GameError(409, "NOT_PHASE_2", "Le prove dei test si mandano nella Fase 2.")
+    src = db.reports.find_one({"_id": oid(body.tl_bug, "REPORT")})
+    if src is None or not src.get("manual") or src["status"] != "CONFIRMED" or src.get("phase") != 1 or src["squad"] != squad:
+        raise GameError(404, "TL_BUG_NOT_FOUND", "Questo bug fuori catalogo non è della tua squadra.")
+    key = _tl_key(src["_id"])
+    report = {"phase": 2, "squad": squad, "trainer_id": trainer["_id"], "trainer_name": trainer["name"], "section": src["section"],
+              "rule": "TL", "title": body.test_name[:120], "test_name": body.test_name.strip(), "fingerprint": key,
+              "has_screenshot": False, "created_at": now()}
+    if db.reports.find_one({"phase": 2, "squad": squad, "fingerprint": key, "status": {"$in": ["PENDING", "APPROVED"]}}):
+        report.update(status="DUPLICATE", points=0, message="La tua squadra ha già inviato la prova di questo bug.")
+    else:
+        report.update(status="PENDING", points=0, value=PROOF_POINTS["f"],
+                      message=f"Prova ricevuta: il TL la verifica e, se è valida, assegna {PROOF_POINTS['f']} punti.")
+    report["_id"] = db.reports.insert_one(report)
+    return report_out(report, admin)
 
 
 @router.get("/reports/{report_id}/screenshot", summary="Lo screenshot di una segnalazione (della tua squadra, o tutte per l'admin)")

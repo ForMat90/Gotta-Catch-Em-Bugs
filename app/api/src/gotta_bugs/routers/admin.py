@@ -123,15 +123,21 @@ def fix_rule(report_id: str, body: FixRuleIn) -> dict:
     r = db.reports.find_one({"_id": oid(report_id, "REPORT")})
     if r is None:
         raise GameError(404, "REPORT_NOT_FOUND", "Segnalazione non trovata.")
-    if r["status"] != "WRONG" or r.get("phase") != 1:
-        raise GameError(409, "NOT_WRONG", "Si possono correggere solo le segnalazioni sbagliate della Fase 1.")
+    if r["status"] not in ("WRONG", "CONFIRMED") or r.get("phase") != 1 or r.get("manual"):
+        raise GameError(409, "NOT_FIXABLE", "Si possono correggere solo le segnalazioni sbagliate o confermate della Fase 1.")
     section, code = body.section.strip().upper(), body.rule.strip().upper()
     if not rules.valid_rule(section, code):
         raise GameError(422, "INVALID_RULE", "Questa regola non esiste per la sezione scelta.")
     fp, kind = rules.fingerprint(section, code), rules.classify(section, code)
     if kind is None:
         raise GameError(422, "NO_BUG_THERE", "In questa sezione e regola non c'è un bug: scegli quelle giuste.")
-    update = {"section": section, "rule": code, "fingerprint": fp, "fixed_from": f"{r['section']}:{r['rule']}", "decided_at": now()}
+    if fp == r.get("fingerprint"):
+        raise GameError(422, "SAME_RULE", "La segnalazione è già su questa sezione e regola.")
+    if r["status"] == "CONFIRMED":  # confirmed on the wrong bug: that bug goes back free, as if this report had never taken it
+        db.claims.delete_one({"_id": f"{r['fingerprint']}:{r['squad']}"})
+        if not r.get("late"):
+            db.claims.delete_one({"_id": r["fingerprint"], "squad": r["squad"]})
+    update = {"section": section, "rule": code, "fingerprint": fp, "fixed_from": f"{r['section']}:{r['rule']}", "decided_at": now(), "late": False}
     if kind == "c":
         update.update(status="LOAD", points=0, message="È un bug di carico: vale nella Fase 2.")
     else:

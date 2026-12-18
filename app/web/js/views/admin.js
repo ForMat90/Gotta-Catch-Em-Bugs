@@ -152,7 +152,7 @@ function allReports(all, decide, remove, players, assign, rules, fix) {
     h("td", {}, r.manual ? "confermato dal TL" : STATUS_LABEL[r.status] || r.status, r.late ? " (dopo un'altra squadra)" : ""),
     h("td", {}, r.status === "PENDING" ? `(+${r.value})` : `${(r.points || 0) > 0 ? "+" : ""}${r.points || 0}`),
     h("td", {}, r.status === "CONFIRMED" ? h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", testid: "admin-report-revoke", onclick: decide(r.id, "revoke") }, "Annulla") : "",
-      r.status === "WRONG" && r.phase === 1 ? fixRule(r, rules, fix) : "",
+      ["WRONG", "CONFIRMED"].includes(r.status) && r.phase === 1 && !r.manual ? fixRule(r, rules, fix) : "",
       r.status === "WRONG" ? h("button", { type: "button", class: "btn btn-ghost", testid: "admin-report-validate", title: "Il bug c'è davvero: diventa confermato dal TL, +5 al posto di −2", onclick: decide(r.id, "validate") }, "Convalida") : "",
       " ", removeButton(r, remove))))); };
   filter.addEventListener("change", fill); statusFilter.addEventListener("change", fill); search.addEventListener("input", fill); fill();
@@ -246,7 +246,8 @@ export async function adminView() {
           h("td", {}, fmtTime(r.created_at)), h("td", {}, SQUAD_LABEL[r.squad]), h("td", {}, `${r.section}:${r.rule}`),
           h("td", {}, h("strong", {}, r.title), " ", screenshotButton(r), h("div", { class: "muted small pre" }, [r.steps, r.expected && `Atteso: ${r.expected}`, r.actual && `Ottenuto: ${r.actual}`].filter(Boolean).join("\n"))),
           h("td", {}, `+${r.points}`, r.late ? h("div", { class: "muted small" }, "già trovato da altri") : null),
-          h("td", {}, h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", onclick: decide(r.id, "revoke") }, "Annulla"))))))
+          h("td", {}, h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", onclick: decide(r.id, "revoke") }, "Annulla"),
+            r.manual ? "" : fixRule(r, rules, fix))))))
           : h("p", { class: "muted" }, "Nessun bug confermato.")),
       manualBug(rules.sections, call, players),
       allReports(all, decide, remove, players, assign, rules, fix),
