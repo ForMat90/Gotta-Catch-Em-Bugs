@@ -7,7 +7,8 @@ import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -108,6 +109,21 @@ def create_app() -> FastAPI:
     for module in (system, auth, bugdex, encounters, team, centro, battles, challenges, leaderboard, legendary, contest,
                    loadtest, admin, backup):
         app.include_router(module.router, prefix="/api")
+
+    @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
+    def api_not_found(rest: str, request: Request):
+        """Last API route: the address does not exist with this method. If it exists with another one, say which (405)."""
+        from starlette.routing import Match, Mount
+        allowed = sorted(m for m in ("GET", "POST", "PUT", "PATCH", "DELETE")  # the web site (Mount "/") and this route do not count
+                         if any(getattr(r, "path", None) != "/api/{rest:path}" and not isinstance(r, Mount) and hasattr(r, "matches") and r.matches({"type": "http", "path": request.url.path, "root_path": "", "method": m,
+                                                                     "headers": [], "query_string": b"", "app": app})[0] == Match.FULL
+                                for r in app.routes))
+        if allowed:
+            return JSONResponse({"code": "METHOD_NOT_ALLOWED", "detail": f"/api/{rest} esiste solo con {', '.join(allowed)}, non con {request.method}. "
+                                 "Dal browser si aprono solo le GET: le altre provale dalla pagina API (Swagger) o da codice."},
+                                status_code=405, headers={"Allow": ", ".join(allowed)})
+        return JSONResponse({"code": "NOT_FOUND", "detail": f"/api/{rest} non esiste: gli indirizzi giusti sono nella pagina API."},
+                            status_code=404)
 
     web_dir = os.getenv("WEB_DIR")
     if web_dir and Path(web_dir).is_dir():

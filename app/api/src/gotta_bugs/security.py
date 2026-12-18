@@ -9,7 +9,7 @@ import os
 from datetime import datetime, timedelta, timezone
 
 import jwt
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .config import get_settings
@@ -48,11 +48,20 @@ def create_token(trainer: dict) -> tuple[str, int]:
     return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM), expires_in
 
 
-def current_trainer(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
-    if credentials is None:
-        raise GameError(401, "NOT_AUTHENTICATED", "Serve un token: fai login e usa 'Authorization: Bearer <token>'.")
+SESSION_COOKIE = "gceb_session"
+
+
+def current_trainer(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
+    token = credentials.credentials if credentials else None
+    # Logged in on the site: a GET opened from the address bar uses the login cookie. Only reads (GET):
+    # anything that changes data still wants the Authorization header, so another site cannot act for you.
+    if token is None and request.method == "GET":
+        token = request.cookies.get(SESSION_COOKIE)
+    if token is None:
+        raise GameError(401, "NOT_AUTHENTICATED", "Serve un token: fai login sul sito (per le GET dal browser basta) "
+                        "oppure usa 'Authorization: Bearer <token>'.")
     try:
-        payload = jwt.decode(credentials.credentials, get_settings().jwt_secret, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, get_settings().jwt_secret, algorithms=[ALGORITHM])
     except jwt.ExpiredSignatureError:
         raise GameError(401, "TOKEN_EXPIRED", "Il token è scaduto, rifai login.")
     except jwt.PyJWTError:

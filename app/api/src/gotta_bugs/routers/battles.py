@@ -73,6 +73,19 @@ def _own_battle(trainer: dict, battle_id: str) -> tuple[dict, dict]:
     return b, bugmon
 
 
+@router.get("", summary="Le tue ultime battaglie (le 20 più recenti)")
+def my_battles(trainer: dict = Depends(current_trainer)) -> list[dict]:
+    db = get_db()
+    out = []
+    for b in db.battles.find({"trainer_id": trainer["_id"]}, sort=[("created_at", -1)], limit=20):
+        bugmon = db.bugmons.find_one({"_id": b["bugmon_id"]})
+        enemy = data.BUGDEX.get(b["enemy_species_id"])
+        out.append({"id": sid(b["_id"]), "status": b["status"], "turn": b["turn"], "seed": b["seed"],
+                    "bugmon_id": sid(b["bugmon_id"]), "bugmon": bugmon.get("nickname") or data.BUGDEX[bugmon["species_id"]].name if bugmon else None,
+                    "enemy": enemy.name if enemy else b["enemy_species_id"], "enemy_level": b["enemy_level"], "created_at": b["created_at"]})
+    return out
+
+
 @router.post("", status_code=status.HTTP_201_CREATED, summary="Sfida un Bugmon selvatico (stesso seed = stessa battaglia)")
 def start_battle(body: BattleIn, trainer: dict = Depends(current_trainer)) -> dict:
     import secrets

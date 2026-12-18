@@ -38,7 +38,7 @@ export async function scoreboardView() {
     root.replaceChildren(
       h("div", { class: "card phase-banner", testid: "phase-banner", "data-phase": sb.phase }, `🏁 ${sb.phase_label}`),
       h("p", { class: "muted", id: "bug-progress", testid: "bug-progress" },
-        `Bug funzionali e visivi già trovati: ${sb.bugs.functional_found} su ${sb.bugs.functional_total} · Bug di carico in gara: ${sb.bugs.load_total} · 🎁 Bug bonus: ${!sb.bugs.hidden_bonus_found ? "ancora nascosto" : sb.bugs.special_found ? "trovati tutti e due!" : "trovato!"}`),
+        `Bug funzionali e visivi diversi già trovati: ${sb.bugs.functional_found} su ${sb.bugs.functional_total} · Bug di carico in gara: ${sb.bugs.load_total} · 🎁 Bug bonus: ${!sb.bugs.hidden_bonus_found ? "ancora nascosto" : sb.bugs.special_found ? "trovati tutti e due!" : "trovato!"}`),
       sb.bugs.hidden_bonus_found && !sb.bugs.special_found ? h("p", { class: "bonus-bug", id: "second-bonus", testid: "second-bonus" },
         "🎁 Dato che il bug a sorpresa è già stato trovato, ce n'è un altro! Vale sempre ", h("strong", {}, "20 punti"), " alla prima squadra che lo segnala.") : null,
       h("div", { class: "grid squads", id: "squad-list", testid: "squad-list" }, ((pl) => sb.squads.map((s, i) => squadCard(s, pl[i])))(places(sb.squads))),
@@ -47,7 +47,8 @@ export async function scoreboardView() {
         sb.feed.length ? sb.feed.map((f) => h("li", { class: "card row" }, h("span", { class: "muted small" }, fmtDate(f.date)),
           h("strong", {}, f.squad), ` ha ${f.kind === "APPROVED" ? "automatizzato" : "trovato"} un bug in `, h("em", {}, f.section)))
           : [h("p", { class: "muted" }, "Ancora niente: la caccia sta per cominciare.")]),
-      h("h2", {}, `Bug presi e segnalazioni sbagliate (${sb.found.filter((f) => ["CONFIRMED", "APPROVED"].includes(f.status)).length} presi · ${sb.found.filter((f) => ["WRONG", "REVOKED"].includes(f.status)).length} sbagliati)`),
+      h("h2", {}, `Segnalazioni giuste e sbagliate (${sb.found.filter((f) => ["CONFIRMED", "APPROVED"].includes(f.status)).length} giuste · ${sb.found.filter((f) => ["WRONG", "REVOKED"].includes(f.status)).length} sbagliate)`),
+      h("p", { class: "muted small", id: "found-note", testid: "found-note" }, "Qui c'è ogni segnalazione giusta: lo stesso bug può comparire più volte, una per ogni squadra che l'ha trovato (+5 la prima, +3 le altre). Il conteggio qui sopra invece conta i bug diversi."),
       sb.found.length ? h("table", { class: "table", id: "found-bugs", testid: "found-bugs" },
         h("thead", {}, h("tr", {}, ["Data", "Fase", "Sezione", "Squadra", "Esito", "Punti"].map((t) => h("th", {}, t)))),
         h("tbody", {}, sb.found.map((f, i) => h("tr", { id: `found-bug-${i + 1}`, testid: "found-bug", class: `status-${f.status.toLowerCase()}`, "data-status": f.status, "data-section": f.section, "data-squad": f.squad },

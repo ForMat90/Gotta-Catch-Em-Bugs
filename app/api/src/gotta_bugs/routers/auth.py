@@ -4,7 +4,9 @@ import re
 import time
 from typing import Literal
 
-from fastapi import APIRouter, Depends, status
+import os
+
+from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, Field
 
 from .. import metrics
@@ -12,7 +14,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..errors import GameError
 from ..game import data
-from ..security import OUTSIDER_MESSAGE, create_token, current_trainer, hash_password, is_outsider, verify_password
+from ..security import OUTSIDER_MESSAGE, SESSION_COOKIE, create_token, current_trainer, hash_password, is_outsider, verify_password
 from ..services import SQUADS, add_bugmon, now, public_trainer
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -66,7 +68,7 @@ def register(body: RegisterIn) -> dict:
 
 
 @router.post("/login", summary="Login con email e password: restituisce il JWT")
-def login(body: LoginIn) -> dict:
+def login(body: LoginIn, response: Response) -> dict:
     trainer = get_db().trainers.find_one({"email": body.email.strip().lower()})
     ok = trainer is not None and verify_password(body.password, trainer["password_hash"])
     if ok and metrics.active("POST /api/auth/login") > 20:
@@ -76,8 +78,25 @@ def login(body: LoginIn) -> dict:
     if is_outsider(trainer):
         raise GameError(403, "NOT_COMPANY_EMAIL", OUTSIDER_MESSAGE)
     token, expires_in = create_token(trainer)
+    # Also as a cookie, so the GETs of the API answer when opened from the browser of a logged-in user
+    response.set_cookie(SESSION_COOKIE, token, max_age=expires_in, httponly=True, samesite="lax",
+                        secure=bool(os.getenv("RENDER")), path="/api")
     return {"access_token": token, "token_type": "bearer", "expires_in": expires_in,
             "trainer": public_trainer(trainer)}
+
+
+@router.post("/cookie", summary="Dal token al cookie: le GET aperte dal browser funzionano anche per chi era già entrato", status_code=204)
+def cookie(response: Response, trainer: dict = Depends(current_trainer)) -> None:
+    token, expires_in = create_token(trainer)
+    response.set_cookie(SESSION_COOKIE, token, max_age=expires_in, httponly=True, samesite="lax",
+                        secure=bool(os.getenv("RENDER")), path="/api")
+    return None
+
+
+@router.post("/logout", summary="Esci: cancella il cookie di sessione del browser", status_code=204)
+def logout(response: Response) -> None:
+    response.delete_cookie(SESSION_COOKIE, path="/api")
+    return None
 
 
 @router.get("/session", summary="Controlla che il token sia ancora valido (204 se sì, 401 se no)", status_code=204)

@@ -19,7 +19,10 @@ export const session = {
       localStorage.setItem(KEY, JSON.stringify({ token, email: trainer.email, name: trainer.name, role: trainer.role, squad: trainer.squad, id: trainer.id }));
     } catch { /* private mode */ }
   },
-  clear() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } },
+  clear() {
+    try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+    fetch(`${API_BASE}/auth/logout`, { method: "POST" }).catch(() => {}); // the browser's login cookie goes too
+  },
 };
 
 export class ApiError extends Error {

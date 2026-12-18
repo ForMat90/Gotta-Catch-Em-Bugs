@@ -115,6 +115,7 @@ window.addEventListener("storage", (e) => {
     try {
       const res = await fetch("/api/auth/session", { headers: { Authorization: `Bearer ${session.token}` } });
       if (res.status === 401) { session.clear(); window.location.hash = "#/login"; }
+      if (res.ok) fetch("/api/auth/cookie", { method: "POST", headers: { Authorization: `Bearer ${session.token}` } }).catch(() => {});
       if (res.status === 403) { const body = await res.json().catch(() => ({})); if (body.code === "NOT_COMPANY_EMAIL") { session.clear(); window.location.hash = "#/login"; outsiderNotice(body.detail); } }
     } catch { /* offline: keep the session */ }
   }

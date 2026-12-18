@@ -61,12 +61,12 @@ export function screenshotButton(report) {
       // Zoom: + and − buttons, mouse wheel with Ctrl, or a click on the image (fit / 200%). When zoomed, drag the scroll bars or the wheel to move.
       const img = h("img", { src: data, alt: `Screenshot: ${report.title}`, testid: "shot-image" });
       const stage = h("div", { class: "shot-stage", testid: "shot-stage" }, img);
-      const level = h("span", { class: "shot-level", testid: "shot-level" }, "Adatta");
+      const level = h("span", { class: "shot-level", testid: "shot-level" }, "");
       let zoom = 0; // 0 = fit the screen, otherwise a factor of the image's real size
       const apply = () => {
         stage.classList.toggle("zoomed", zoom > 0);
         img.style.width = zoom > 0 ? `${Math.round(img.naturalWidth * zoom)}px` : "";
-        level.textContent = zoom > 0 ? `${Math.round(zoom * 100)}%` : "Adatta";
+        level.textContent = `${Math.round((zoom || (img.naturalWidth ? img.clientWidth / img.naturalWidth : 1)) * 100)}%`;
       };
       const step = (d) => { const cur = zoom || Math.min(1, img.clientWidth / img.naturalWidth); zoom = Math.min(4, Math.max(0.25, Math.round((cur + d) * 4) / 4)); apply(); };
       const btn = (label, title, fn, id) => { const b = h("button", { type: "button", class: "btn btn-ghost", title, testid: id }, label); b.addEventListener("click", fn); return b; };
@@ -80,6 +80,7 @@ export function screenshotButton(report) {
       close.addEventListener("click", done); box.addEventListener("click", (e) => { if (e.target === box) done(); });
       addEventListener("keydown", esc);
       document.body.append(box); close.focus();
+      if (img.complete) apply(); else img.addEventListener("load", apply, { once: true });
     } catch (err) { toast(err.message, "error"); }
   });
   return b;
