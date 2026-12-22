@@ -169,12 +169,12 @@ function village(shops, abeteActive, color) {
   tree.addEventListener("click", async () => {
     try { abeteGame(await api("/emporio/abete/start", { method: "POST" })); } catch { /* it's just a tree */ }
   });
-  // the tree can wake up while the page is open: look again every minute (only while this page is shown)
+  // the tree falls asleep again after a while: look again every 20 seconds (only while this page is shown)
   const look = setInterval(async () => {
     if (!svg.isConnected) { clearInterval(look); return; }
     if (document.hidden) return;
     try { tree.classList.toggle("wiggle", (await api("/emporio/lights")).lights); } catch { /* next time */ }
-  }, 60000);
+  }, 20000);
   svg.append(
     s("defs", {}, s("linearGradient", { id: "sky", x1: 0, y1: 0, x2: 0, y2: 1 }, s("stop", { offset: "0", "stop-color": "#0b1638" }), s("stop", { offset: "1", "stop-color": "#28407a" }))),
     s("rect", { width: W, height: H, fill: "url(#sky)" }),
@@ -204,7 +204,7 @@ async function bottega() {
 }
 
 async function negozio(shopId) {
-  const data = await api("/emporio");
+  const data = await api(`/emporio?shop=${shopId}`);
   const coins = coinsBadge(data.coins);
   const box = h("div", { class: "shop-inside", id: "shops", testid: "shops" });
   const draw = (d) => {

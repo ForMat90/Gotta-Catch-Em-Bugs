@@ -24,13 +24,14 @@ router = APIRouter(prefix="/emporio", tags=["emporio"])
 ROME = ZoneInfo("Europe/Rome")
 
 WELCOME, DAILY, PER_WIN, WIN_CAP = 150, 20, 5, 50
-ABETE_MINUTES, ABETE_SECONDS = 10, 45  # every hour the tree moves for 10 minutes, starting at a secret minute
+TOUR_MINUTES, AWAKE_SECONDS, ABETE_SECONDS = 30, 120, 45  # three shops within 30 minutes, then the tree moves for 2 minutes
 
 SHOPS = [
     {"id": "valigeria", "name": "Valigeria \"Il Bagaglio Perso\"", "kind": "bag"},
     {"id": "cappelleria", "name": "Cappelleria \"Testa Calda\"", "kind": "hat"},
     {"id": "sciarperia", "name": "Sciapreria \"Collo Lungo\"", "kind": "scarf"},
 ]
+SHOP_IDS = [s["id"] for s in SHOPS]
 
 # shape = how the accessory is drawn; lock = squad points needed; sold_out = no more in stock
 ITEMS = [
@@ -216,26 +217,40 @@ def _counts(trainer_id) -> dict[str, int]:
     return counts
 
 
-def abete_start_minute(day, hour: int) -> int:
-    """The minute (0-50) the tree starts moving in that hour: derived from the server secret, so nobody can predict it."""
-    import hashlib
-    from ..config import get_settings
-    digest = hashlib.sha256(f"abete|{get_settings().jwt_secret}|{day.isoformat()}|{hour}".encode()).digest()
-    return int.from_bytes(digest[:4], "big") % (61 - ABETE_MINUTES)
+def _tour(t: dict, shop: str | None) -> dict:
+    """The tree wakes up for whoever walks into all three shops (within 30 minutes) and then comes back to the village."""
+    db = get_db()
+    tour = dict(t.get("tour") or {})
+    started = tour.get("at")
+    if started is not None and started.tzinfo is None:
+        started = started.replace(tzinfo=timezone.utc)
+    if started is None or now() - started > timedelta(minutes=TOUR_MINUTES):
+        tour = {"shops": [], "at": now()}
+    if shop in SHOP_IDS:
+        if shop not in tour["shops"]:
+            tour["shops"] = tour["shops"] + [shop]
+            db.trainers.update_one({"_id": t["_id"]}, {"$set": {"tour": tour}})
+    elif shop is None and len(tour["shops"]) == len(SHOP_IDS):
+        db.trainers.update_one({"_id": t["_id"]}, {"$set": {"tour": {"shops": [], "at": now()}, "awake_until": now() + timedelta(seconds=AWAKE_SECONDS)}})
+        t = {**t, "awake_until": now() + timedelta(seconds=AWAKE_SECONDS)}
+    return t
 
 
-def _abete_active() -> bool:
-    t = now().astimezone(ROME)
-    start = abete_start_minute(t.date(), t.hour)
-    return start <= t.minute < start + ABETE_MINUTES
+def _abete_active(t: dict) -> bool:
+    until = t.get("awake_until")
+    if until is None:
+        return False
+    if until.tzinfo is None:
+        until = until.replace(tzinfo=timezone.utc)
+    return now() < until
 
 
 @router.get("", summary="L'Emporio: il tuo saldo in Bug Coin, la Cassetta del giorno e i tre negozi")
-def emporio(trainer: dict = Depends(current_trainer)) -> dict:
-    t = _me(trainer)
+def emporio(shop: str | None = None, trainer: dict = Depends(current_trainer)) -> dict:
+    t = _tour(_me(trainer), shop)
     points = squad_points(t.get("squad"))
     counts = _counts(t["_id"])
-    return {"coins": t.get("coins", 0), "cassetta": t.get("cassetta"), "squad_points": points, "lights": _abete_active(),
+    return {"coins": t.get("coins", 0), "cassetta": t.get("cassetta"), "squad_points": points, "lights": _abete_active(t),
             "shops": [{"id": s["id"], "name": s["name"],
                        "items": [_item_out(i, counts.get(i["id"], 0), points) for i in ITEMS if i["shop"] == s["id"]]} for s in SHOPS]}
 
@@ -440,7 +455,7 @@ def traguardi(trainer: dict = Depends(current_trainer)) -> dict:
 
 @router.post("/abete/start", include_in_schema=False)
 def abete_start(trainer: dict = Depends(current_trainer)) -> dict:
-    if not _abete_active():
+    if not _abete_active(trainer):
         raise GameError(409, "JUST_A_TREE", "È solo un abete.")
     run = {"trainer_id": trainer["_id"], "started_at": now(), "seed": random.randint(1, 10**9)}
     run["_id"] = get_db().abete_runs.insert_one(run)
@@ -475,7 +490,7 @@ def valid_abete_code(trainer_id, code: str | None) -> bool:
 
 @router.get("/lights", include_in_schema=False)
 def lights(trainer: dict = Depends(current_trainer)) -> dict:
-    return {"lights": _abete_active()}
+    return {"lights": _abete_active(trainer)}
 
 
 @router.get("/items", summary="Tutti gli oggetti dell'Emporio (per disegnare i vestiti)")
