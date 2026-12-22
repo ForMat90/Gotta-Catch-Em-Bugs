@@ -28,7 +28,7 @@ class RegisterIn(BaseModel):
     email: str = Field(examples=["mario.rossi@azienda.it"])
     password: str = Field(examples=["catchemall1"])
     name: str = Field(description="Nome visualizzato, 3-20 caratteri", examples=["Mario"])
-    squad: Literal["robot", "playwright", "performance"]
+    squad: str = Field(description="robot, playwright o performance (k6 / JMeter)", examples=["robot"])
     starter: Literal["null-pointer", "memory-leak", "div-storto"]
 
 
@@ -50,6 +50,8 @@ def _check_email(email: str) -> str:
 @router.post("/register", status_code=status.HTTP_201_CREATED, summary="Registra un allenatore")
 def register(body: RegisterIn) -> dict:
     db = get_db()
+    if body.squad not in SQUADS:  # the squads by their names, never the internal ids
+        raise GameError(422, "INVALID_SQUAD", "Scegli la tua squadra: " + ", ".join(SQUADS.values()) + ".")
     email = _check_email(body.email)
     if len(body.password) <= PASSWORD_MIN or len(body.password) > PASSWORD_MAX:
         raise GameError(422, "INVALID_PASSWORD", f"La password deve avere almeno {PASSWORD_MIN} caratteri.")
