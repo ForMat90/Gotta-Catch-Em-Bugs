@@ -7,13 +7,14 @@ from pymongo.errors import DuplicateKeyError
 from .. import catalog, rules
 import re
 
-from ..db import get_db, oid, sid
+from ..db import cached, get_db, oid, sid
 from ..errors import GameError
 from ..security import current_trainer
 from ..services import SQUADS, now
 
 router = APIRouter(tags=["contest"])
-ABETE_FP = rules.fingerprint("EMP", "EMP-08")  # the Abete Bug: valid only with the catch code of whoever reports it
+TREE_FP = rules.fingerprint("EMP", "EMP-08")    # the tree that moves: an ordinary bug
+ABETE_FP = rules.fingerprint("EMP", "ABETE")     # the maze: the hidden bonus, reported as EMP-08 with the catch code
 
 PHASES = {0: "In attesa di iniziare", 1: "Fase 1 — Caccia libera", 2: "Fase 2 — Automazione", 3: "Gara conclusa"}
 FIND_POINTS, WRONG_POINTS, HIDDEN_BONUS_POINTS = 5, -2, 20
@@ -24,6 +25,10 @@ CATEGORY_OF_SQUAD = {"robot": "f", "playwright": "f", "performance": "c"}
 
 
 def contest_settings() -> dict:
+    return dict(cached("contest_settings", ("settings",), _contest_settings))
+
+
+def _contest_settings() -> dict:
     s = get_db().settings.find_one({"_id": "contest"}) or {}
     return {"phase": s.get("phase", 0), "tl": s.get("tl", {k: 0 for k in SQUADS}),
             "bonus": s.get("bonus", {k: 0 for k in SQUADS})}
@@ -68,7 +73,7 @@ def get_contest() -> dict:
     s = contest_settings()
     db = get_db()
     # The second special bug is announced only once the hidden bonus has been found (and until someone finds it).
-    bonus_found = db.claims.find_one({"kind": "b"}) is not None
+    bonus_found = db.claims.find_one({"kind": "b", "_id": {"$ne": ABETE_FP}}) is not None  # the first hidden bonus, not the maze
     second_bonus = bonus_found and db.claims.find_one({"_id": rules.SPECIAL_FP}) is None
     return {"phase": s["phase"], "phase_label": PHASES[s["phase"]], "second_bonus": second_bonus,
             "squads": [{"id": k, "name": v} for k, v in SQUADS.items()]}
@@ -137,6 +142,8 @@ def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> d
 
     fp = rules.fingerprint(section, code)
     kind = rules.classify(section, code)
+    if phase == 1 and fp == TREE_FP and body.code and valid_abete_code(trainer["_id"], body.code):
+        fp, kind = ABETE_FP, "b"  # caught: it's the bonus
     report = {"phase": phase, "squad": squad, "trainer_id": trainer["_id"], "trainer_name": trainer["name"],
               "section": section, "rule": code, "title": body.title, "steps": body.steps, "expected": body.expected,
               "actual": body.actual, "test_name": body.test_name, "link": body.link, "fingerprint": fp,
@@ -146,8 +153,6 @@ def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> d
         report.update(status="WRONG", points=WRONG_POINTS, message="Non è un bug valido per questa sezione e regola: -2 punti.")
     elif phase == 1 and kind == "c":
         report.update(status="LOAD", points=0, message="È un bug di carico: vale nella Fase 2, per la squadra k6/JMeter.")
-    elif phase == 1 and fp == ABETE_FP and not valid_abete_code(trainer["_id"], body.code):
-        report.update(status="WRONG", points=WRONG_POINTS, message="Non è un bug valido per questa sezione e regola: -2 punti.")
     elif phase == 1:
         score_phase1(db, report, fp, kind, squad, section)
     elif CATEGORY_OF_SQUAD[squad] != ("f" if kind == "b" else kind):
@@ -251,6 +256,12 @@ def masked(r: dict) -> dict:
 
 @router.get("/scoreboard", summary="Il tabellone in tempo reale")
 def scoreboard() -> dict:
+    from .backup import auto_snapshot
+    auto_snapshot()
+    return cached("scoreboard", ("reports", "settings", "claims"), _scoreboard)
+
+
+def _scoreboard() -> dict:
     db = get_db()
     s = contest_settings()
     reports = db.reports.find({})
@@ -277,8 +288,6 @@ def scoreboard() -> dict:
              "phase": r["phase"], "date": day(r), "kind": r["status"]}
             for r in sorted(reports, key=lambda r: r["created_at"], reverse=True)
             if r["status"] in ("CONFIRMED", "APPROVED")][:20]
-    from .backup import auto_snapshot
-    auto_snapshot()
     claims = list(db.claims.find({}))  # a list: it is read more than once
     found = [{"section": rules.public_section(r)[0], "section_name": rules.public_section(r)[1],
               "squad": r["squad"], "squad_name": SQUADS[r["squad"]], "phase": r["phase"],
@@ -288,5 +297,5 @@ def scoreboard() -> dict:
             "bugs": {"functional_total": sum(b["kind"] == "f" for b in catalog.bugs()),
                      "functional_found": sum(c.get("kind", "f") == "f" for c in claims if ":" not in c["_id"]),
                      "load_total": sum(b["kind"] == "c" for b in catalog.bugs()),
-                     "hidden_bonus_found": any(c.get("kind") == "b" for c in claims),
+                     "hidden_bonus_found": any(c.get("kind") == "b" and c["_id"] != ABETE_FP for c in claims),
                      "special_found": any(c["_id"] == rules.SPECIAL_FP for c in claims)}}

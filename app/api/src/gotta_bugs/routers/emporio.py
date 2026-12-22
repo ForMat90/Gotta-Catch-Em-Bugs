@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from ..db import get_db, oid, sid
+from ..db import cached, get_db, oid, sid
 from ..errors import GameError
 from ..game.data import LEGENDARY_SPECIES_ID
 from ..security import current_trainer
@@ -24,7 +24,7 @@ router = APIRouter(prefix="/emporio", tags=["emporio"])
 ROME = ZoneInfo("Europe/Rome")
 
 WELCOME, DAILY, PER_WIN, WIN_CAP = 150, 20, 5, 50
-ABETE_FROM, ABETE_TO, ABETE_SECONDS = 12, 13, 45
+ABETE_MINUTES, ABETE_SECONDS = 10, 45  # every hour the tree moves for 10 minutes, starting at a secret minute
 
 SHOPS = [
     {"id": "valigeria", "name": "Valigeria \"Il Bagaglio Perso\"", "kind": "bag"},
@@ -110,20 +110,21 @@ def squad_points(squad: str | None) -> int:
 def _progress(t: dict) -> dict[str, int]:
     db = get_db()
     owned = list(db.wardrobe.find({"trainer_id": t["_id"]}, projection={"item_id": 1}))
-    team = list(db.bugmons.find(in_team(t["_id"]), projection={"outfit": 1}))
+    mine = db.bugmons.find({"owner_id": t["_id"]}, projection={"outfit": 1, "stored": 1, "species_id": 1})
+    team = [b for b in mine if not b.get("stored")]
     shops = {ITEM[o["item_id"]]["shop"] for o in owned if o["item_id"] in ITEM}
     dressed = bool(team) and all((b.get("outfit") or {}).get("hat") or (b.get("outfit") or {}).get("bag") for b in team)
     return {
-        "prima-cattura": min(1, max(0, db.bugmons.count({"owner_id": t["_id"]}) - 1)),
+        "prima-cattura": min(1, max(0, len(mine) - 1)),
         "squadra-completa": len(team),
         "dieci-vittorie": t.get("wins", 0),
-        "prima-sfida": 1 if db.challenges.find_one({"winner_id": t["_id"]}) else 0,
-        "heisenbug": 1 if _has_heisenbug(t["_id"]) else 0,
+        "prima-sfida": 1 if db.challenges.find_one({"winner_id": t["_id"]}, projection={"_id": 1}) else 0,
+        "heisenbug": 1 if any(b.get("species_id") == LEGENDARY_SPECIES_ID for b in mine) or _has_heisenbug(t["_id"], mine) else 0,
         "cinque-giorni": t.get("login_days", 0),
         "primo-acquisto": min(1, len(owned)),
         "squadra-vestita": 1 if dressed else 0,
         "tre-negozi": len(shops),
-        "abete": 1 if db.abete_runs.find_one({"trainer_id": t["_id"], "code": {"$exists": True}}) else 0,
+        "abete": 1 if db.abete_runs.find_one({"trainer_id": t["_id"], "code": {"$exists": True}}, projection={"_id": 1}) else 0,
     }
 
 
@@ -167,20 +168,29 @@ def daily(t: dict) -> dict:
         return cassetta
 
 
-def _has_heisenbug(trainer_id) -> bool:
+def _has_heisenbug(trainer_id, mine: list | None = None) -> bool:
     db = get_db()
-    return bool(db.legendary_winners.find_one({"trainer_id": trainer_id})
-                or db.bugmons.find_one({"owner_id": trainer_id, "species_id": LEGENDARY_SPECIES_ID}))
+    if mine is not None and any(b.get("species_id") == LEGENDARY_SPECIES_ID for b in mine):
+        return True
+    return cached(f"heisenbug:{trainer_id}", ("bugmons", "legendary_winners"), lambda: bool(
+        db.bugmons.find_one({"owner_id": trainer_id, "species_id": LEGENDARY_SPECIES_ID}, projection={"_id": 1})
+        or db.legendary_winners.find_one({"trainer_id": trainer_id}, projection={"_id": 1})), ttl=60)
 
 
 def _me(trainer: dict) -> dict:
-    daily(trainer)
     db = get_db()
-    t = db.trainers.find_one({"_id": trainer["_id"]})
+    if trainer.get("last_daily") == _today():
+        t = trainer  # already loaded for this request: no need to read it again
+    else:
+        daily(trainer)
+        t = db.trainers.find_one({"_id": trainer["_id"]})
     # Heisenbug is paid at once, also to whoever caught it before the Emporio opened
     if t.get("coins_started") and "heisenbug" not in (t.get("ach_paid") or []) and _has_heisenbug(t["_id"]):
         coins = next(a["coins"] for a in ACHIEVEMENTS if a["id"] == "heisenbug")
-        db.trainers.update_one({"_id": t["_id"]}, {"$inc": {"coins": coins}, "$addToSet": {"ach_paid": "heisenbug"}})
+        cassetta = dict(t.get("cassetta") or {"total": 0, "parts": []})
+        cassetta["parts"] = list(cassetta.get("parts") or []) + [{"label": "Traguardo: Heisenbug catturato", "coins": coins}]
+        cassetta["total"] = cassetta.get("total", 0) + coins
+        db.trainers.update_one({"_id": t["_id"]}, {"$inc": {"coins": coins}, "$addToSet": {"ach_paid": "heisenbug"}, "$set": {"cassetta": cassetta}})
         t = db.trainers.find_one({"_id": t["_id"]})
     return t
 
@@ -206,9 +216,18 @@ def _counts(trainer_id) -> dict[str, int]:
     return counts
 
 
+def abete_start_minute(day, hour: int) -> int:
+    """The minute (0-50) the tree starts moving in that hour: derived from the server secret, so nobody can predict it."""
+    import hashlib
+    from ..config import get_settings
+    digest = hashlib.sha256(f"abete|{get_settings().jwt_secret}|{day.isoformat()}|{hour}".encode()).digest()
+    return int.from_bytes(digest[:4], "big") % (61 - ABETE_MINUTES)
+
+
 def _abete_active() -> bool:
-    h = now().astimezone(ROME).hour
-    return ABETE_FROM <= h < ABETE_TO
+    t = now().astimezone(ROME)
+    start = abete_start_minute(t.date(), t.hour)
+    return start <= t.minute < start + ABETE_MINUTES
 
 
 @router.get("", summary="L'Emporio: il tuo saldo in Bug Coin, la Cassetta del giorno e i tre negozi")
@@ -452,6 +471,11 @@ def valid_abete_code(trainer_id, code: str | None) -> bool:
     if not code:
         return False
     return get_db().abete_runs.find_one({"trainer_id": trainer_id, "code": code.strip().upper()}) is not None
+
+
+@router.get("/lights", include_in_schema=False)
+def lights(trainer: dict = Depends(current_trainer)) -> dict:
+    return {"lights": _abete_active()}
 
 
 @router.get("/items", summary="Tutti gli oggetti dell'Emporio (per disegnare i vestiti)")

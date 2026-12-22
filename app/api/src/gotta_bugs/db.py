@@ -18,12 +18,45 @@ from .config import get_settings
 from .errors import GameError
 
 
+# Every write bumps its collection's version: a cached answer built on a collection is reused only while
+# that collection is unchanged. The site runs in one process, so this is enough (and each answer also expires).
+_versions: dict[str, int] = {}
+_answers: dict[str, tuple] = {}
+
+
+def bump(name: str | None = None) -> None:
+    if name is None:
+        for k in list(_versions):
+            _versions[k] += 1
+        _answers.clear()
+    else:
+        _versions[name] = _versions.get(name, 0) + 1
+
+
+def cached(key: str, collections: tuple[str, ...], build, ttl: float = 20.0):
+    import time
+    stamp = tuple(_versions.get(c, 0) for c in collections)
+    hit = _answers.get(key)
+    if hit and hit[0] == stamp and time.monotonic() - hit[1] < ttl:
+        return hit[2]
+    value = build()
+    _answers[key] = (stamp, time.monotonic(), value)
+    return value
+
+
 class Collection:
     """A thin wrapper so the rest of the code only uses a small, well-known set of calls."""
 
     def __init__(self, raw, lock: threading.RLock | None):
         self._raw = raw
         self._lock = lock
+        self._name = raw.name
+
+    def _write(self, fn, *args, **kwargs):
+        try:
+            return self._run(fn, *args, **kwargs)
+        finally:
+            bump(self._name)
 
     def _run(self, fn, *args, **kwargs):
         if self._lock is None:
@@ -46,19 +79,19 @@ class Collection:
         return self._run(go)
 
     def insert_one(self, doc: dict) -> Any:
-        return self._run(self._raw.insert_one, doc).inserted_id
+        return self._write(self._raw.insert_one, doc).inserted_id
 
     def update_one(self, filter: dict, update: dict, upsert: bool = False):
-        return self._run(self._raw.update_one, filter, update, upsert=upsert)
+        return self._write(self._raw.update_one, filter, update, upsert=upsert)
 
     def update_many(self, filter: dict, update: dict):
-        return self._run(self._raw.update_many, filter, update)
+        return self._write(self._raw.update_many, filter, update)
 
     def delete_one(self, filter: dict):
-        return self._run(self._raw.delete_one, filter)
+        return self._write(self._raw.delete_one, filter)
 
     def delete_many(self, filter: dict):
-        return self._run(self._raw.delete_many, filter)
+        return self._write(self._raw.delete_many, filter)
 
     def count(self, filter: dict | None = None) -> int:
         return self._run(self._raw.count_documents, filter or {})

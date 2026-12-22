@@ -53,7 +53,7 @@ function abeteGame(run) {
     try {
       const r = await api("/emporio/abete/catch", { method: "POST", body: { run_id: run.run_id } });
       status.replaceChildren(h("strong", { class: "abete-code", id: "abete-code", testid: "abete-code" }, `🎄 ABETE CATTURATO · ${r.name} · codice ${r.code}`),
-        h("br"), "Scrivi il codice nella segnalazione: senza codice non vale.");
+        h("br"), "Segnalalo da «Segnala un bug»: sezione Emporio · Bottega, regola EMP-08, e scrivi questo codice nel campo «Codice».");
     } catch (err) { status.textContent = err.message; }
   };
   const move = (dx, dy) => {
@@ -169,6 +169,12 @@ function village(shops, abeteActive, color) {
   tree.addEventListener("click", async () => {
     try { abeteGame(await api("/emporio/abete/start", { method: "POST" })); } catch { /* it's just a tree */ }
   });
+  // the tree can wake up while the page is open: look again every minute (only while this page is shown)
+  const look = setInterval(async () => {
+    if (!svg.isConnected) { clearInterval(look); return; }
+    if (document.hidden) return;
+    try { tree.classList.toggle("wiggle", (await api("/emporio/lights")).lights); } catch { /* next time */ }
+  }, 60000);
   svg.append(
     s("defs", {}, s("linearGradient", { id: "sky", x1: 0, y1: 0, x2: 0, y2: 1 }, s("stop", { offset: "0", "stop-color": "#0b1638" }), s("stop", { offset: "1", "stop-color": "#28407a" }))),
     s("rect", { width: W, height: H, fill: "url(#sky)" }),

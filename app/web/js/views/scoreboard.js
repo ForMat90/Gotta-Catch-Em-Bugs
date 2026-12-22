@@ -59,6 +59,6 @@ export async function scoreboardView() {
         : h("p", { class: "muted" }, "Nessuna segnalazione, per ora."));
   };
   await draw();
-  const timer = setInterval(() => draw().catch(() => {}), 3000);
+  const timer = setInterval(() => { if (!document.hidden) draw().catch(() => {}); }, 3000); // a hidden tab does not ask
   return { node: page("scoreboard", "Tabellone", root), cleanup: () => clearInterval(timer) };
 }

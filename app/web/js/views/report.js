@@ -3,7 +3,7 @@ import { api, session } from "../api.js";
 import { field, fmtDate, h, input, page, select, toast, SQUAD_LABEL } from "../ui.js";
 
 const STATUS = {
-  CONFIRMED: "✅ Confermato", DUPLICATE: "♻️ Già trovato", WRONG: "❌ Non valido", LOAD: "⚡ Bug di carico (Fase 2)",
+  CONFIRMED: "✅ Confermato", DUPLICATE: "♻️ Già trovato", WRONG: "❌ Non valido", NO_CODE: "🔑 Serve il codice", LOAD: "⚡ Bug di carico (Fase 2)",
   REVOKED: "🚫 Annullato dal TL", PENDING: "⏳ In verifica", APPROVED: "✅ Approvato", REJECTED: "❌ Respinto", OTHER_CATEGORY: "↪️ Altra categoria", OTHER_SQUAD: "↪️ Di un'altra squadra",
 };
 

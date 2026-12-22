@@ -146,12 +146,16 @@ def _kind(b: dict) -> str | None:
 _auto_lock = threading.Lock()
 
 
+_auto_done = None
+
+
 def auto_snapshot() -> None:
     """Called by reports, the scoreboard and the admin page: after 13:00, if today's copy is missing, it is made
     (and replaces yesterday's). The site sleeps when nobody uses it, so the copy is made at the first visit after 13:00."""
+    global _auto_done
     current = now().astimezone(ROME)
     due = datetime.combine(current.date(), AUTO_AT, tzinfo=ROME)
-    if current < due:
+    if current < due or _auto_done == current.date():  # today's copy already checked: no query
         return
     if not _auto_lock.acquire(blocking=False):  # another request is already making it
         return
@@ -159,6 +163,7 @@ def auto_snapshot() -> None:
         last = [b for b in get_db().backups.find({}, sort=[("at", -1)], projection={"at": 1, "kind": 1, "reason": 1, "complete": 1, "format": 1})
                 if _kind(b) == "automatico" and b.get("complete", True)][:1]
         if last and last[0]["at"] >= due and last[0].get("format") == FORMAT:  # an old heavy copy is replaced by a light one
+            _auto_done = current.date()
             _auto_lock.release()
             return
     except Exception:  # noqa: BLE001
@@ -193,7 +198,7 @@ def _restore(pieces, names=()) -> dict:
             coll.delete_many({})
             cleared.add(name)
         if docs:
-            coll._run(coll._raw.insert_many, docs)
+            coll._write(coll._raw.insert_many, docs)
         counts[name] = counts.get(name, 0) + len(docs)
     for name in names:  # collections that were empty in the copy: empty now too
         if name not in cleared and name not in SKIP and name != "report_images" and not name.startswith("system."):
