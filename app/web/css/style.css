@@ -552,7 +552,7 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
               radial-gradient(circle at 60px 0, #f8fafc 0 19px, transparent 20px) 0 0 / 80px 16px repeat-x; }
 .stall-goods { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .8rem; padding: 1.6rem .8rem .7rem;
   background: linear-gradient(#2b1a0f, #3a2414); border-left: 8px solid #6b4226; border-right: 8px solid #6b4226; }
-.counter { height: 22px; border-radius: 0 0 8px 8px; background: repeating-linear-gradient(90deg, #a26a3c 0 60px, #8f5c33 60px 62px); border-top: 4px solid #f8fafc; box-shadow: 0 8px 12px #0007; }
+.stall-counter { height: 22px; border-radius: 0 0 8px 8px; background: repeating-linear-gradient(90deg, #a26a3c 0 60px, #8f5c33 60px 62px); border-top: 4px solid #f8fafc; box-shadow: 0 8px 12px #0007; }
 .stall .item { position: relative; background: linear-gradient(#5a3a22, #4a2f1b); border: 2px solid #7c4f2c; box-shadow: 0 6px 0 #2a180c; border-radius: 12px; padding: 1.4rem .8rem .8rem; text-align: center; min-width: 0; }
 .stall .item h3 { margin: .3rem 0 .2rem; font-size: 1rem; }
 .stall .item-art { display: flex; justify-content: center; }

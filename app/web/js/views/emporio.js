@@ -234,7 +234,7 @@ async function negozio(shopId) {
             h("p", { class: "muted small owned", testid: "owned" }, `Posseduti: ${it.owned}`),
             buy);
         })),
-        h("div", { class: "counter", "aria-hidden": "true" })))));
+        h("div", { class: "stall-counter", "aria-hidden": "true" })))));
   };
   draw(data);
   return [h("div", { class: "toolbar" }, h("a", { href: "#/emporio", class: "btn btn-ghost", id: "back-village", testid: "back-village" }, "← Torna al villaggio"), coins,
