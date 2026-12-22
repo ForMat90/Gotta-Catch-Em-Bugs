@@ -18,7 +18,7 @@
 
 ### 🎁 Il bug bonus
 
-Da qualche parte si nasconde un **bug bonus**, che non è tra i 37. La prima squadra che lo segnala prende **20 punti**. Nessuno vi dirà dov'è.
+Da qualche parte si nasconde un **bug bonus**, che non è tra i 37. La prima squadra che lo segnala prende **20 punti** (le altre **10 punti**). Nessuno vi dirà dov'è.
 
 ## Fase 2 — Automazione (ognuno con il suo strumento)
 
@@ -57,7 +57,7 @@ Ogni giorno in tre finestre: **10:30–11:00, 14:00–14:30 e 16:30–17:00** (o
 | Fase 1: primo a segnalare un bug funzionale o visivo | +5 |
 | Fase 1: stesso bug, segnalato dopo da un'altra squadra | +3 |
 | Fase 1: segnalazione sbagliata o annullata dal TL | −2 |
-| Fase 1: bug bonus nascosto (primo a segnalarlo) | +20 |
+| Fase 1: bug bonus nascosto (primo a segnalarlo / altre squadre) | +20 / +10 |
 | Fase 2: prova automatica approvata (Robot, Playwright) | +5 |
 | Fase 2: bug di carico con script approvato (k6/JMeter) | +10 |
 | Giudizio del TL | 500 da dividere, a blocchi di 50 |

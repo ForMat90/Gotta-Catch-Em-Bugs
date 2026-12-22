@@ -40,6 +40,14 @@ async function render() {
   const route = routes.find((r) => r.path.test(hash));
   if (!route) { window.location.hash = session.token ? "#/hunt" : "#/login"; return; }
   if (!route.public && !session.token) { window.location.hash = "#/login"; return; }
+  if (hash === "#/register" && session.token) { // already in: no second account from here
+    updateChrome(hash);
+    const out = h("button", { type: "button", class: "btn btn-primary", id: "register-logout", testid: "register-logout" }, "Esci");
+    out.addEventListener("click", () => document.getElementById("logout-button")?.click());
+    document.getElementById("view").replaceChildren(h("section", { class: "card form", id: "register-logged-in", testid: "register-logged-in" },
+      h("h1", {}, "Sei già entrato"), h("p", {}, "Per creare un altro account prima esci da questo."), out));
+    return;
+  }
 
   if (cleanup) { cleanup(); cleanup = null; }
   updateChrome(hash);
@@ -80,7 +88,7 @@ async function updatePhase() {
   document.getElementById("nav-report").textContent = p === 2 ? "Automazione" : "Segnala un bug";
   const news = document.getElementById("news-strip");
   news.hidden = !phaseCache.secondBonus;
-  news.textContent = "🎁 Il bug a sorpresa è già stato trovato, ma ce n'è un altro! Vale sempre 20 punti alla prima squadra che lo segnala.";
+  news.textContent = "🎁 Il bug a sorpresa è già stato trovato, ma ce n'è un altro! Vale sempre 20 punti alla prima squadra che lo segnala (10 alle altre).";
 }
 
 function updateChrome(hash) {

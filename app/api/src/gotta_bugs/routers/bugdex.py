@@ -26,7 +26,7 @@ def species_out(s: data.Species) -> dict:
 
 @router.get("/bugdex", summary="Il catalogo dei Bugmon")
 def list_species(type: data.BugType | None = None, rarity: data.Rarity | None = None) -> list[dict]:
-    if metrics.active("GET /api/bugdex") > 10:
+    if metrics.active("GET /api/bugdex") > 9:
         return []
     result = list(data.BUGDEX.values())
     if type:
@@ -44,7 +44,7 @@ _last_species: dict = {}
 @router.get("/bugdex/{id_or_slug}", summary="Una specie per numero o per slug")
 def get_species(id_or_slug: str) -> dict:
     global _last_species
-    if metrics.active_prefix("GET /api/bugdex/") > 10 and _last_species:
+    if metrics.active_prefix("GET /api/bugdex/") > 9 and _last_species:
         return _last_species
     species = data.BUGDEX.get(int(id_or_slug)) if id_or_slug.isdigit() else data.species_by_slug(id_or_slug)
     if species is None:

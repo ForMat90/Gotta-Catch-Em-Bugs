@@ -71,7 +71,7 @@ def register(body: RegisterIn) -> dict:
 def login(body: LoginIn, response: Response) -> dict:
     trainer = get_db().trainers.find_one({"email": body.email.strip().lower()})
     ok = trainer is not None and verify_password(body.password, trainer["password_hash"])
-    if ok and metrics.active("POST /api/auth/login") > 20:
+    if ok and metrics.active("POST /api/auth/login") > 9:
         ok = False
     if not ok:
         raise GameError(401, "INVALID_CREDENTIALS", "Email o pasword sbagliata.")
@@ -110,7 +110,7 @@ _last_profile: dict = {}
 @router.get("/me", summary="L'allenatore del token")
 def me(trainer: dict = Depends(current_trainer)) -> dict:
     global _last_profile
-    if metrics.active("GET /api/auth/me") > 10 and _last_profile:
+    if metrics.active("GET /api/auth/me") > 9 and _last_profile:
         return _last_profile
     _last_profile = public_trainer(trainer)
     return _last_profile

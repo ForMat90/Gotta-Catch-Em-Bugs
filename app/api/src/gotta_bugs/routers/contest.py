@@ -17,6 +17,7 @@ router = APIRouter(tags=["contest"])
 PHASES = {0: "In attesa di iniziare", 1: "Fase 1 — Caccia libera", 2: "Fase 2 — Automazione", 3: "Gara conclusa"}
 FIND_POINTS, WRONG_POINTS, HIDDEN_BONUS_POINTS = 5, -2, 20
 LATE_FIND_POINTS = 3  # Phase 1: a bug already found by another squad, found by your squad too
+LATE_BONUS_POINTS = 10  # Phase 1: a hidden/special bonus bug already found by another squad
 PROOF_POINTS = {"f": 5, "c": 10, "b": 5}
 CATEGORY_OF_SQUAD = {"robot": "f", "playwright": "f", "performance": "c"}
 
@@ -72,8 +73,9 @@ def get_contest() -> dict:
 
 
 def score_phase1(db, report: dict, fp: str, kind: str, squad: str, section: str) -> None:
-    """Phase 1 points for a bug that exists: the squad's first time +5 (+20 the two bonus bugs), +3 if another squad was first, 0 if repeated."""
-    # Each squad scores a bug once: +5 (+20 the bonus) to the first squad, +3 to each squad that finds it after.
+    """Phase 1 points for a bug that exists: the squad's first time +5 (+20 the two bonus bugs), +3 (+10 for bonus) if another squad was first, 0 if repeated."""
+    # Each squad scores a bug once: +5 (+20 the bonus) to the first squad, +3 (+10 the bonus) to each squad that finds it after.
+    is_bonus_bug = kind == "b" or fp == rules.SPECIAL_FP
     try:
         db.claims.insert_one({"_id": f"{fp}:{squad}", "squad": squad, "at": now()})
         mine_first = True
@@ -84,7 +86,7 @@ def score_phase1(db, report: dict, fp: str, kind: str, squad: str, section: str)
     else:
         try:
             db.claims.insert_one({"_id": fp, "squad": squad, "section": section, "kind": kind, "at": now()})
-            if kind == "b" or fp == rules.SPECIAL_FP:
+            if is_bonus_bug:
                 report.update(status="CONFIRMED", points=HIDDEN_BONUS_POINTS,
                               message="Hai trovato il BUG BONUS NASCOSTO! +20 punti per la tua squadra." if kind == "b"
                               else "Hai trovato il SECONDO BUG SPECIALE! +20 punti per la tua squadra.")
@@ -95,8 +97,10 @@ def score_phase1(db, report: dict, fp: str, kind: str, squad: str, section: str)
             if owner == squad:
                 report.update(status="DUPLICATE", points=0, message="La tua squadra ha già segnalato questo bug: 0 punti.")
             else:
-                report.update(status="CONFIRMED", late=True, points=LATE_FIND_POINTS,
-                              message=f"Bug confermato, ma l'ha già trovato un'altra squadra: +{LATE_FIND_POINTS} punti per la tua squadra.")
+                pts = LATE_BONUS_POINTS if is_bonus_bug else LATE_FIND_POINTS
+                label = "Bug bonus confermato" if is_bonus_bug else "Bug confermato"
+                report.update(status="CONFIRMED", late=True, points=pts,
+                              message=f"{label}, ma l'ha già trovato un'altra squadra: +{pts} punti per la tua squadra.")
 
 
 @router.post("/reports", status_code=status.HTTP_201_CREATED, summary="Segnala un bug (Fase 1) o la sua prova automatica (Fase 2)")
@@ -163,12 +167,6 @@ class AutomationIn(BaseModel):
     rule: str
     test_name: str = Field(min_length=3, max_length=200, description="Il nome del test nella repo della squadra")
     squad: str | None = Field(default=None, description="Solo per l'admin, per le prove")
-    tl_bug: str | None = Field(default=None, description="Per un bug fuori catalogo confermato dal TL: il suo id (dalla lista)")
-
-
-def _tl_key(report_id) -> str:
-    """Phase 2 key of a bug outside the catalog, confirmed by the TL: one per report."""
-    return f"tl-{sid(report_id)}"
 
 
 @router.get("/automation", summary="Fase 2: i bug da automatizzare per la tua squadra, con lo stato delle tue prove")
@@ -201,51 +199,14 @@ def automation(squad: str | None = None, trainer: dict = Depends(current_trainer
             row["proof"] = {"id": sid(r["_id"]), "status": r["status"], "test_name": r.get("test_name"), "points": r.get("points", 0),
                             "value": r.get("value"), "message": r.get("message"),
                             **({"trainer_name": r.get("trainer_name"), "at": r["created_at"]} if admin else {})}
-    # Bugs outside the catalog that the TL confirmed for this squad (by hand or with Convalida): they are this squad's to automate.
-    for r in db.reports.find({"phase": 1, "squad": squad, "status": "CONFIRMED", "manual": True}, sort=[("created_at", 1)]):
-        key = _tl_key(r["_id"])
-        row = {"section": r["section"], "section_name": rules.SECTIONS.get(r["section"], r["section"]), "rule": "TL", "tl_bug": sid(r["_id"]),
-               "rule_text": f"Bug fuori catalogo confermato dal TL: {r.get('title')}", "found_by_you": True,
-               "found": [{"squad_name": SQUADS[squad], "title": r.get("title"), "expected": r.get("expected"), "actual": r.get("actual")}], "proof": None}
-        for p in db.reports.find({"phase": 2, "squad": squad, "fingerprint": key}, sort=[("created_at", 1)]):
-            if not (p["status"] == "DUPLICATE" and row["proof"]):
-                row["proof"] = {"id": sid(p["_id"]), "status": p["status"], "test_name": p.get("test_name"), "points": p.get("points", 0),
-                                "value": p.get("value"), "message": p.get("message"),
-                                **({"trainer_name": p.get("trainer_name"), "at": p["created_at"]} if admin else {})}
-        rows[key] = row
     return {"phase": contest_settings()["phase"], "squad": squad, "squad_name": SQUADS[squad], "category": category,
             "points": PROOF_POINTS[category], "bugs": sorted(rows.values(), key=lambda x: (x["section"], x["rule"]))}
 
 
 @router.post("/automation", summary="Fase 2: indica il test automatico che dimostra un bug (il TL lo verifica)")
 def add_test(body: AutomationIn, trainer: dict = Depends(current_trainer)) -> dict:
-    if body.tl_bug:
-        return _tl_proof(body, trainer)
     return create_report(ReportIn(section=body.section, rule=body.rule, title=body.test_name[:120], test_name=body.test_name,
                                   squad=body.squad), trainer)
-
-
-def _tl_proof(body: AutomationIn, trainer: dict) -> dict:
-    """Phase 2 proof for a bug outside the catalog that the TL confirmed for this squad: same flow, +5 if approved."""
-    db = get_db()
-    admin = trainer.get("role") == "admin"
-    squad = body.squad if admin else trainer.get("squad")
-    if contest_settings()["phase"] != 2 and not admin:
-        raise GameError(409, "NOT_PHASE_2", "Le prove dei test si mandano nella Fase 2.")
-    src = db.reports.find_one({"_id": oid(body.tl_bug, "REPORT")})
-    if src is None or not src.get("manual") or src["status"] != "CONFIRMED" or src.get("phase") != 1 or src["squad"] != squad:
-        raise GameError(404, "TL_BUG_NOT_FOUND", "Questo bug fuori catalogo non è della tua squadra.")
-    key = _tl_key(src["_id"])
-    report = {"phase": 2, "squad": squad, "trainer_id": trainer["_id"], "trainer_name": trainer["name"], "section": src["section"],
-              "rule": "TL", "title": body.test_name[:120], "test_name": body.test_name.strip(), "fingerprint": key,
-              "has_screenshot": False, "created_at": now()}
-    if db.reports.find_one({"phase": 2, "squad": squad, "fingerprint": key, "status": {"$in": ["PENDING", "APPROVED"]}}):
-        report.update(status="DUPLICATE", points=0, message="La tua squadra ha già inviato la prova di questo bug.")
-    else:
-        report.update(status="PENDING", points=0, value=PROOF_POINTS["f"],
-                      message=f"Prova ricevuta: il TL la verifica e, se è valida, assegna {PROOF_POINTS['f']} punti.")
-    report["_id"] = db.reports.insert_one(report)
-    return report_out(report, admin)
 
 
 @router.get("/reports/{report_id}/screenshot", summary="Lo screenshot di una segnalazione (della tua squadra, o tutte per l'admin)")

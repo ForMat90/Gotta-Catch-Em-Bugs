@@ -127,7 +127,7 @@ def _team_fight(mine: list[dict], theirs: list[dict], seed: str) -> dict:
 @router.post("/challenges", status_code=status.HTTP_201_CREATED,
              summary="Sfida un allenatore: la tua squadra contro la sua. Per vincere devi mettere KO tutti i suoi Bugmon")
 def create_challenge(body: ChallengeIn, trainer: dict = Depends(current_trainer)) -> dict:
-    if metrics.active("POST /api/challenges") > 10:
+    if metrics.active("POST /api/challenges") > 9:
         raise GameError(503, "ARENA_FULL", "Arena piena, riprova più tardi.")
     db = get_db()
     opponent = db.trainers.find_one({"_id": oid(body.opponent_id, "TRAINER")})

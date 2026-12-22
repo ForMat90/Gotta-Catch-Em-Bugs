@@ -16,10 +16,10 @@ async function automationSection(rules, isAdmin) {
     STATUS[p.status] || p.status, p.status === "APPROVED" ? ` +${p.points}` : "") : h("span", { class: "muted" }, "da automatizzare");
   const draw = async () => {
     const data = await api("/automation", { query: isAdmin ? { squad: asSquad.value } : {} });
-    const send = (section, rule, nameInput, button, tlBug) => async () => {
+    const send = (section, rule, nameInput, button) => async () => {
       button.disabled = true;
       try {
-        const res = await api("/automation", { method: "POST", body: { section, rule, test_name: nameInput.value, squad: isAdmin ? asSquad.value : null, tl_bug: tlBug || null } });
+        const res = await api("/automation", { method: "POST", body: { section, rule, test_name: nameInput.value, squad: isAdmin ? asSquad.value : null } });
         toast(res.message, ["PENDING", "APPROVED"].includes(res.status) ? "ok" : "error");
         await draw();
       } catch (err) { toast(err.message, "error"); button.disabled = false; }
@@ -28,7 +28,7 @@ async function automationSection(rules, isAdmin) {
       const p = b.proof, open = !p || ["REJECTED", "OTHER_CATEGORY", "OTHER_SQUAD"].includes(p.status);
       const name = input(`automation-test-${i}`, { placeholder: "nome del test nella vostra repo", value: open ? "" : (p.test_name || ""), disabled: !open, maxlength: 200 });
       const btn = h("button", { type: "button", class: "btn btn-primary", testid: "automation-send", disabled: !open }, p && p.status === "REJECTED" ? "Rimanda" : "Invia");
-      btn.addEventListener("click", send(b.section, b.rule, name, btn, b.tl_bug));
+      btn.addEventListener("click", send(b.section, b.rule, name, btn));
       return h("tr", { testid: "automation-row", "data-rule": `${b.section}:${b.rule}` },
         h("td", {}, h("code", {}, `${b.section} · ${b.rule}`), b.found_by_you ? h("div", { class: "muted small" }, "trovato da voi") : null),
         h("td", {}, h("div", {}, b.rule_text), (b.found || []).length ? h("details", { class: "automation-found" },
@@ -86,12 +86,47 @@ export async function reportView() {
   const shot = screenshotField();
   const result = h("div", { id: "report-result", testid: "report-result", "aria-live": "polite" });
   const list = h("tbody", { id: "report-list", testid: "report-list" });
+  const squadFilter = select("report-filter-squad", [["", "Tutte le squadre"], ...["robot", "playwright", "performance"].map((k) => [k, SQUAD_LABEL[k]])]);
+  const sectionFilter = select("report-filter-section", [["", "Tutte le sezioni"], ...rules.sections.map((s) => [s.id, s.name]), ["BONUS", "🎁 Bug bonus"]]);
+  const statusFilter = select("report-filter-status", [["", "Tutti gli esiti"]]);
+  const searchFilter = input("report-filter-search", { type: "search", placeholder: "Cerca: titolo, regola, sezione…" });
+  const count = h("p", { class: "muted small", id: "report-filter-count", testid: "report-filter-count" });
 
-  const refresh = async () => {
-    const rows = await api("/reports");
+  let allRows = [];
+  const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const matches = (r) => {
+    const words = norm(searchFilter.value).split(/\s+/).filter(Boolean);
+    if (!words.length) return true;
+    const text = norm(r.hidden
+      ? [r.section, r.section_name, SQUAD_LABEL[r.squad], STATUS[r.status]].join(" ")
+      : [r.title, r.test_name, `${r.section}:${r.rule}`, r.section_name, SQUAD_LABEL[r.squad], STATUS[r.status]].join(" "));
+    return words.every((w) => text.includes(w));
+  };
+  const drawRows = () => {
+    const rows = allRows.filter((r) => (!squadFilter.value || r.squad === squadFilter.value)
+      && (!sectionFilter.value || r.section === sectionFilter.value)
+      && (!statusFilter.value || r.status === statusFilter.value)
+      && matches(r));
+    count.textContent = allRows.length ? `${rows.length} di ${allRows.length}` : "";
+    if (!rows.length) {
+      list.replaceChildren(h("tr", {}, h("td", { colspan: 8, class: "muted" },
+        allRows.length ? "Nessuna segnalazione corrisponde ai filtri." : "Nessuna segnalazione, per ora.")));
+      return;
+    }
     list.replaceChildren(...rows.map((r) => h("tr", { testid: `report-${r.id}`, "data-status": r.status },
       h("td", {}, fmtDate(r.date)), h("td", {}, `Fase ${r.phase}`), h("td", {}, r.section_name), h("td", {}, r.hidden ? h("span", { class: "muted", title: "Nascosto: è di un'altra squadra" }, "🔒") : h("code", {}, r.rule)),
       h("td", {}, r.hidden ? h("span", { class: "muted" }, "🔒 nascosto") : [r.phase === 2 ? (r.test_name || r.title) : r.title, " ", screenshotButton(r)]), h("td", {}, SQUAD_LABEL[r.squad] || r.squad), h("td", {}, STATUS[r.status] || r.status), h("td", {}, r.points > 0 ? `+${r.points}` : r.points))));
+  };
+  [squadFilter, sectionFilter, statusFilter].forEach((el) => el.addEventListener("change", drawRows));
+  searchFilter.addEventListener("input", drawRows);
+
+  const refresh = async () => {
+    allRows = await api("/reports");
+    const cur = statusFilter.value;
+    statusFilter.replaceChildren(h("option", { value: "" }, "Tutti gli esiti"),
+      ...[...new Set(allRows.map((r) => r.status))].map((s) => h("option", { value: s }, STATUS[s] || s)));
+    if ([...statusFilter.options].some((o) => o.value === cur)) statusFilter.value = cur;
+    drawRows();
   };
 
   const form = h("form", { class: "card form form-wide", id: "report-form", testid: "report-form", novalidate: true },
@@ -130,6 +165,9 @@ export async function reportView() {
       phase === 0 ? "⏳ La gara non è ancora iniziata: il pulsante si attiva quando l'organizzatore apre la Fase 1." : "🏁 La gara è conclusa: le segnalazioni sono chiuse.") : null,
     contest.phase === 2 ? null : form,
     h("h2", {}, "Tutte le segnalazioni"), isAdmin ? null : h("p", { class: "muted small" }, "Vedete le segnalazioni di tutte le squadre: delle altre solo sezione, squadra ed esito, cosa hanno trovato resta nascosto 🔒."),
+    h("div", { class: "grid report-filters", id: "report-filters", testid: "report-filters" },
+      field("Squadra", squadFilter), field("Sezione", sectionFilter), field("Esito", statusFilter), field("Cerca", searchFilter)),
+    count,
     h("table", { class: "card table", id: "report-table", testid: "report-table" },
       h("thead", {}, h("tr", {}, ["Data", "Fase", "Sezione", "Regola", "Titolo", "Squadra", "Esito", "Punti"].map((t) => h("th", { scope: "col" }, t)))), list));
 }

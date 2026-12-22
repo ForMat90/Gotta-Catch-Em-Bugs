@@ -461,3 +461,7 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 @keyframes news-glow { 0%, 100% { box-shadow: 0 0 0 #facc1500; } 50% { box-shadow: 0 0 14px #facc1555; } }
 .fix-box { display: grid; gap: 6px; margin: 6px 0; width: 220px; }
 .fix-box select { width: 100%; max-width: 220px; font-size: .8rem; padding: 6px 8px; }
+.report-filters { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin: .6rem 0 .4rem; }
+/* The fields of a form never grow past it: a long option (a rule text) is cut with "…" instead of pushing the form wider */
+.form .field, .form label { min-width: 0; }
+.form select, .form input, .form textarea { max-width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }

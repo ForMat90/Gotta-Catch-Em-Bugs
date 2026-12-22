@@ -19,7 +19,7 @@ KEY = "GET /api/leaderboard"
 @router.get("", summary="Classifica: punti, poi vittorie, poi nome")
 def leaderboard(limit: int = Query(default=10, ge=1, le=50)) -> list[dict]:
     busy = metrics.active(KEY)
-    if busy > 12:
+    if busy > 9:
         raise GameError(500, "INTERNAL_ERROR", "Database connection pool exhausted")
     with _lock:
         _cache.append({"limit": limit})

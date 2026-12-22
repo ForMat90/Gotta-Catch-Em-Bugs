@@ -42,6 +42,11 @@ from .services import add_bugmon, now
 def init_db() -> None:
     db = get_db()
     settings = get_settings()
+    # A bonus bug found after another squad was worth +3 before: now +10 (only those still at +3)
+    from . import rules
+    for r in db.reports.find({"phase": 1, "status": "CONFIRMED", "late": True, "points": 3}):
+        if rules.is_bonus(r.get("fingerprint")):
+            db.reports.update_one({"_id": r["_id"]}, {"$set": {"points": 10}})
     db.trainers.create_index("email")
     db.bugmons.create_index("owner_id")
     db.reports.create_index("squad")

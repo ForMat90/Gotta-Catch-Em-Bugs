@@ -21,7 +21,7 @@ export function rulebook() {
       h("a", { href: "https://github.com/ForMat90/Gotta-Catch-Em-Bugs", target: "_blank", rel: "noopener", id: "repo-link" }, "ForMat90/Gotta-Catch-Em-Bugs"),
       " e lancia ", h("code", {}, "docker compose up -d"), ": parte tutto, database compreso, su http://localhost:8000. È la copia su cui preparare i test di carico (dalla Fase 2)."),
     h("p", { class: "bonus-bug" }, "🎁 Da qualche parte si nasconde anche un ", hl("BUG BONUS", "c-yellow"),
-      ": la prima squadra che lo segnala prende ", hl("20 punti", "c-lime"), ". Non è tra i 37 e nessuno vi dirà dov'è."),
+      ": la prima squadra che lo segnala prende ", hl("20 punti", "c-lime"), " (le altre ", hl("10 punti", "c-lime"), "). Non è tra i 37 e nessuno vi dirà dov'è."),
     h("h3", {}, "Fase 2 — Automazione"),
     h("p", {}, hl("Robot e Playwright", "c-violet"), ": ogni bug dimostrato con un ", hl("test automatico che fallisce", "c-lime"),
       " vale ", hl("+5 punti", "c-lime"), ". ", hl("k6 / JMeter", "c-pink"), ": i ", hl("15 bug di carico", "c-pink"),
