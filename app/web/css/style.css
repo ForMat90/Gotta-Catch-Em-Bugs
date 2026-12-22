@@ -465,3 +465,98 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 /* The fields of a form never grow past it: a long option (a rule text) is cut with "…" instead of pushing the form wider */
 .form .field, .form label { min-width: 0; }
 .form select, .form input, .form textarea { max-width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
+
+/* ---------- Emporio Natalizio ---------- */
+.nav-emporio { color: #fca5a5; }
+.emporio-tabs { display: flex; gap: 8px; margin: .4rem 0 1rem; flex-wrap: wrap; }
+.emporio-tabs .tab { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line, #334155); color: inherit; text-decoration: none; }
+.emporio-tabs .tab.active { background: #b91c1c; border-color: #fca5a5; color: #fff; }
+.coins { font-size: 1.1rem; margin: 0; }
+.cassetta summary { cursor: pointer; font-weight: 700; color: #fde68a; }
+.shops { display: grid; gap: 1rem; }
+.shop-name { color: #fde68a; }
+.items { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.item { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.item.xmas { border-color: #b91c1c; }
+.item-desc { overflow-wrap: anywhere; }
+.item-desc.nowrap { white-space: nowrap; overflow-wrap: normal; }
+.price { font-weight: 700; margin: 0; }
+.sold-out { background: #7f1d1d; color: #fff; margin-left: 6px; }
+.acc-preview { overflow: visible; }
+.wardrobe { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.ward-item { text-align: center; cursor: grab; }
+.ward-item[draggable="false"] { cursor: default; }
+.ward-item.picked { outline: 3px solid #a3e635; }
+.dress-team { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.dress-slot { text-align: center; }
+.dress-slot.drop { outline: 3px dashed #fca5a5; }
+.dress-slot svg, .team-card svg.sprite { overflow: visible; }
+.blink { animation: news-glow 1s steps(2) infinite; }
+.achievements { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.achievement.done { border-color: #a3e635; }
+.ach-bar { height: 10px; background: #1e293b; border-radius: 6px; }
+.ach-bar span { display: block; height: 100%; background: #a3e635; border-radius: 6px; }
+.abete-card { text-align: center; max-width: 380px; }
+.abete-card canvas { max-width: 100%; border-radius: 8px; }
+.abete-card .pad { display: flex; justify-content: center; gap: 6px; margin: 6px 0; }
+.abete-code { color: #a3e635; }
+.ach-bar, .achievement { overflow: visible; }
+
+/* Emporio: the village */
+.village-wrap { margin: 1rem 0; }
+.village { display: block; width: 100%; height: auto; border-radius: 16px; border: 1px solid var(--line); background: #0b1638; }
+.village .house { cursor: pointer; outline: none; }
+.village .house > * { transition: filter .2s; }
+.village .house:hover > *, .village .house:focus-visible > * { filter: brightness(1.15); }
+.village .house:focus-visible .door { stroke: #a3e635; stroke-width: 3; }
+.village .house-sign { font: 700 20px "JetBrains Mono", ui-monospace, monospace; fill: #fff7ed; paint-order: stroke; stroke: #3f2a1a; stroke-width: 3px; }
+.village .house-motto { font: italic 11px system-ui, sans-serif; fill: #fde68a; }
+.village .window { animation: glow 3s ease-in-out infinite; }
+.village .door-wood { transform-box: fill-box; transform-origin: left center; transition: transform .45s ease; }
+.village .house:hover .door-wood, .village .house:focus-visible .door-wood { transform: scaleX(.75); }
+.village.entering .door-wood { transform: scaleX(.05); }
+.village .smoke { animation: smoke 3.5s ease-out infinite; }
+.village .smoke.s2 { animation-delay: 1.6s; }
+.village .bulb.b0 { fill: #ef4444; } .village .bulb.b1 { fill: #facc15; } .village .bulb.b2 { fill: #22c55e; }
+.village .bulb { animation: twinkle 1.4s steps(2) infinite; } .village .bulb.b1 { animation-delay: .45s; } .village .bulb.b2 { animation-delay: .9s; }
+.village .bug-back { transition: transform .65s ease-in; }
+.village:not(.entering) .bug-back > * { animation: bug-sway 2.4s ease-in-out infinite; transform-box: view-box; }
+.village .abete { cursor: default; }
+.village .abete.wiggle { cursor: pointer; }
+.village .abete.wiggle > * { transform-box: view-box; transform-origin: 325px 284px; animation: abete-wiggle .9s ease-in-out infinite; }
+.village .flake { animation: fall 9s linear infinite; }
+.village .flake.f1 { animation-duration: 12s; animation-delay: -3s; } .village .flake.f2 { animation-duration: 7s; animation-delay: -5s; } .village .flake.f3 { animation-duration: 10s; animation-delay: -7s; }
+.village-hint { text-align: center; margin-top: .4rem; }
+@keyframes abete-wiggle { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes fall { from { transform: translate(0, 0); } to { transform: translate(30px, 440px); } }
+@keyframes smoke { from { transform: translate(0, 0) scale(.7); opacity: .8; } to { transform: translate(14px, -40px) scale(1.6); opacity: 0; } }
+@keyframes glow { 0%, 100% { fill: #fcd34d; } 50% { fill: #fde68a; } }
+@keyframes twinkle { 50% { opacity: .35; } }
+@keyframes bug-sway { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(2px) rotate(.5deg); } }
+
+/* Emporio: inside a shop, stalls like a Christmas market */
+.shop-inside { border-radius: 18px; overflow: hidden; border: 1px solid var(--line);
+  background: repeating-linear-gradient(90deg, #4a2f1d 0 46px, #3f2718 46px 50px), #4a2f1d; padding: 1rem 1rem 1.4rem; }
+.shop-sign { width: fit-content; margin: .2rem auto .6rem; padding: .5rem 1.6rem; text-align: center; border-radius: 10px;
+  background: repeating-linear-gradient(0deg, #a26a3c 0 14px, #93603a 14px 16px); border: 3px solid #5b3a1e; box-shadow: 0 -6px 0 #f8fafc inset, 0 6px 14px #0006; }
+.shop-sign .shop-name { margin: 0; color: #fff7ed; text-shadow: 0 2px 0 #3f2a1a; }
+.shop-motto { margin: 0; color: #fde68a; font-style: italic; font-size: .85rem; }
+.garland { display: flex; justify-content: space-between; padding: 0 .6rem; margin-bottom: .8rem; }
+.garland .bulb { width: 10px; height: 14px; border-radius: 50% 50% 45% 45%; animation: twinkle 1.4s steps(2) infinite; }
+.garland .bulb.b0 { background: #ef4444; } .garland .bulb.b1 { background: #facc15; animation-delay: .45s; } .garland .bulb.b2 { background: #22c55e; animation-delay: .9s; }
+.stall { margin: 0 0 1.4rem; }
+.awning { position: relative; height: 30px; margin: 0 -8px; border-radius: 8px 8px 0 0; box-shadow: 0 4px 0 #0003;
+  background: repeating-linear-gradient(90deg, var(--shop) 0 40px, #f8fafc 40px 80px); }
+.awning::after { content: ""; position: absolute; left: 0; right: 0; top: 30px; height: 16px;
+  background: radial-gradient(circle at 20px 0, var(--shop) 0 19px, transparent 20px) 0 0 / 80px 16px repeat-x,
+              radial-gradient(circle at 60px 0, #f8fafc 0 19px, transparent 20px) 0 0 / 80px 16px repeat-x; }
+.stall-goods { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .8rem; padding: 1.6rem .8rem .7rem;
+  background: linear-gradient(#2b1a0f, #3a2414); border-left: 8px solid #6b4226; border-right: 8px solid #6b4226; }
+.counter { height: 22px; border-radius: 0 0 8px 8px; background: repeating-linear-gradient(90deg, #a26a3c 0 60px, #8f5c33 60px 62px); border-top: 4px solid #f8fafc; box-shadow: 0 8px 12px #0007; }
+.stall .item { position: relative; background: linear-gradient(#5a3a22, #4a2f1b); border: 2px solid #7c4f2c; box-shadow: 0 6px 0 #2a180c; border-radius: 12px; padding: 1.4rem .8rem .8rem; text-align: center; min-width: 0; }
+.stall .item h3 { margin: .3rem 0 .2rem; font-size: 1rem; }
+.stall .item-art { display: flex; justify-content: center; }
+.price-tag { position: absolute; top: -10px; right: 10px; background: #fef3c7; color: #78350f; font-weight: 700; font-size: .85rem;
+  padding: .15rem .6rem .15rem .9rem; border-radius: 4px; clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%); transform: rotate(4deg); }
+.stall .tag.sold-out { display: inline-block; margin-bottom: .3rem; }
+.shop-valigeria { --shop: #b91c1c; } .shop-cappelleria { --shop: #15803d; } .shop-sciarperia { --shop: #1d4ed8; }

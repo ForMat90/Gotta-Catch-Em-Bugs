@@ -80,6 +80,7 @@ export async function reportView() {
   const steps = h("textarea", { id: "report-steps", name: "report-steps", testid: "report-steps", class: "input", rows: 4, placeholder: "1. Vai su...\n2. Clicca..." });
   const expected = h("textarea", { id: "report-expected", name: "report-expected", testid: "report-expected", class: "input", rows: 2 });
   const actual = h("textarea", { id: "report-actual", name: "report-actual", testid: "report-actual", class: "input", rows: 2 });
+  const code = h("input", { id: "report-code", name: "report-code", testid: "report-code", class: "input", maxlength: 40, placeholder: "solo se un bug ti ha dato un codice" });
   const testName = input("report-test-name", { placeholder: "es. tests/ui/battle.spec.js › HP mai negativi" });
   const link = input("report-link", { type: "url", placeholder: "https://github.com/.../actions/runs/..." });
   const asSquad = select("report-squad", Object.entries(SQUAD_LABEL));
@@ -133,7 +134,7 @@ export async function reportView() {
     isAdmin ? [h("p", { class: "card notice", id: "admin-test-notice" }, "🛠️ Sei l'admin: puoi provare le segnalazioni a nome di una squadra. Punti ed esiti sono veri: quando hai finito le prove, vai su Admin → \"Azzera la gara\"."),
       field("Segnala a nome della squadra", asSquad)] : null,
     field("Sezione", section), field("Regola violata", rule), field("Titolo", title),
-    field("Passi per riprodurlo", steps), field("Risultato atteso", expected), field("Risultato ottenuto", actual), field("Screenshot", shot.el),
+    field("Passi per riprodurlo", steps), field("Risultato atteso", expected), field("Risultato ottenuto", actual), field("Codice (facoltativo)", code), field("Screenshot", shot.el),
     phase === 2 ? [field("Nome del test automatico", testName), field("Link alla pipeline o al report", link)] : null,
     h("button", { type: "submit", class: "btn btn-primary", id: "report-submit", testid: "report-submit", disabled: ![1, 2].includes(phase) },
       phase === 2 ? "Invia la prova" : "Segnala il bug"),
@@ -144,7 +145,7 @@ export async function reportView() {
     submit.disabled = true;
     try {
       const res = await api("/reports", { method: "POST", body: {
-        section: section.value, rule: rule.value, title: title.value, steps: steps.value, expected: expected.value, actual: actual.value,
+        section: section.value, rule: rule.value, title: title.value, steps: steps.value, expected: expected.value, actual: actual.value, code: code.value.trim() || null,
         test_name: phase === 2 ? testName.value : null, link: phase === 2 ? link.value : null, squad: isAdmin ? asSquad.value : null, screenshot: shot.value() } });
       shot.clear();
       result.replaceChildren(h("p", { class: `message status-${res.status.toLowerCase()}`, testid: "report-message", "data-status": res.status }, res.message));

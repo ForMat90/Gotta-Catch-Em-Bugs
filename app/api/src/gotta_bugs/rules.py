@@ -21,6 +21,9 @@ SECTIONS: dict[str, str] = {
     "API": "Pagina API",
     "SEG": "Segnala un bug",
     "CEN": "Centro Bugmon",
+    "EMP": "Emporio · Bottega",
+    "ARM": "Emporio · Armadio",
+    "TRG": "Emporio · Traguardi",
 }
 
 # Rules valid in every section.
@@ -94,6 +97,28 @@ SECTION_RULES: dict[str, list[dict]] = {
     "CEN": [
         {"code": "CEN-01", "text": "Il contatore del deposito indica quanti Bugmon ci sono nei rack."},
     ],
+    "EMP": [
+        {"code": "EMP-01", "text": "Il prezzo pagato è quello scritto sull'etichetta dell'oggetto."},
+        {"code": "EMP-02", "text": "Con abbastanza Bug Coin ogni oggetto disponibile si può comprare."},
+        {"code": "EMP-03", "text": "Dopo un acquisto il saldo in alto si aggiorna subito."},
+        {"code": "EMP-04", "text": "Un oggetto \"Esaurito\" non si può comprare."},
+        {"code": "EMP-05", "text": "Ogni negozio vende solo oggetti del suo tipo: cappelli, sciarpe o valigie."},
+        {"code": "EMP-06", "text": "Un oggetto col lucchetto si sblocca appena la squadra raggiunge i punti indicati."},
+        {"code": "EMP-07", "text": "Il numero \"posseduti\" conta ogni copia comprata dell'oggetto."},
+        {"code": "EMP-08", "text": "Nel villaggio dell'Emporio non si nasconde niente: è tutto decorazione."},
+    ],
+    "ARM": [
+        {"code": "ARM-01", "text": "Ogni oggetto dell'armadio si può trascinare su un Bugmon (o scegliere con un clic e poi cliccare il Bugmon)."},
+        {"code": "ARM-02", "text": "Un Bugmon porta un solo oggetto per tipo: uno nuovo prende il posto di quello di prima."},
+        {"code": "ARM-03", "text": "Ogni oggetto va al suo posto: i cappelli in testa, le sciarpe al collo, le valigie accanto."},
+        {"code": "ARM-04", "text": "\"Togli tutto\" toglie tutti gli oggetti indossati."},
+        {"code": "ARM-05", "text": "I Bugmon restano vestiti anche dopo aver ricaricato la pagina."},
+        {"code": "ARM-06", "text": "Nella pagina Team i Bugmon si vedono con i vestiti che indossano."},
+    ],
+    "TRG": [
+        {"code": "TRG-01", "text": "Un traguardo si sblocca quando lo raggiungi, non prima."},
+        {"code": "TRG-02", "text": "La Cassetta del giorno dà i Bug Coin che promette."},
+    ],
     "SEG": [
         {"code": "SEG-01", "text": "Alla segnalazione si può allegare uno screenshot in PNG, JPEG o WebP."},
     ],
@@ -104,6 +129,26 @@ _SALT = "gceb-2026"
 # The second special bug: one of the functional ones, but the first squad that finds it takes 20 points.
 SPECIAL_FP = "0e482223eaaacc52"
 _FINGERPRINTS: dict[str, str] = {
+    "9783f387ca45ccb5": "f",
+    "f90ace194d95e40d": "f",
+    "09bbf14bc92404eb": "f",
+    "22a93910be70bf02": "f",
+    "ff0f39aadc1f2166": "f",
+    "489cd5c70eb8a9b2": "f",
+    "916a668995c14ea2": "f",
+    "48bd1a8749b6b54f": "f",
+    "f5d5fc9618d3f1eb": "f",
+    "7e09d63ea2d45acf": "f",
+    "3c2a870ce7372cce": "f",
+    "b30adc0e2cdfbeb0": "f",
+    "2c52e3263d09e459": "f",
+    "354d71243a106f9d": "f",
+    "f58b5bcbf016ad0c": "f",
+    "5102b03d75efbe75": "f",
+    "a3844db11d23388d": "f",
+    "883a1974328ea3dc": "f",
+    "125cf7f5e2576e26": "f",
+    "deed44b4e5b7a516": "b",
     "02463ed3709f0d0b": "f",
     "0e482223eaaacc52": "f",
     "1b214a69377dc184": "c",

@@ -23,7 +23,7 @@ from ..services import now
 
 router = APIRouter(prefix="/admin/backups", tags=["admin"], dependencies=[Depends(admin_trainer)], include_in_schema=False)
 
-COLLECTIONS = ("trainers", "bugmons", "reports", "claims", "settings", "challenges", "legendary_winners")
+COLLECTIONS = ("trainers", "bugmons", "reports", "claims", "settings", "challenges", "legendary_winners", "wardrobe", "abete_runs")
 SKIP = {"backups", "backup_chunks", "screenshot_archive"}
 FORMAT = 3                           # light copies; older formats go once a light one exists
 CHUNK = 8_000_000                    # characters per piece, well under the 16 MB of a MongoDB record

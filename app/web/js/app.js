@@ -14,6 +14,7 @@ import { apiView } from "./views/apiref.js";
 import { reportView } from "./views/report.js";
 import { scoreboardView } from "./views/scoreboard.js";
 import { adminView } from "./views/admin.js";
+import { emporioView } from "./views/emporio.js";
 
 const routes = [
   { path: /^#\/login$/, view: loginView, public: true },
@@ -31,6 +32,7 @@ const routes = [
   { path: /^#\/report$/, view: reportView },
   { path: /^#\/scoreboard$/, view: scoreboardView, public: true },
   { path: /^#\/admin$/, view: adminView },
+  { path: /^#\/emporio(?:\/(armadio|traguardi|valigeria|cappelleria|sciarperia))?$/, view: emporioView },
 ];
 
 let cleanup = null;
@@ -87,8 +89,11 @@ async function updatePhase() {
   strip.title = "Apri il regolamento";
   document.getElementById("nav-report").textContent = p === 2 ? "Automazione" : "Segnala un bug";
   const news = document.getElementById("news-strip");
-  news.hidden = !phaseCache.secondBonus;
-  news.textContent = "🎁 Il bug a sorpresa è già stato trovato, ma ce n'è un altro! Vale sempre 20 punti alla prima squadra che lo segnala (10 alle altre).";
+  news.hidden = false;
+  news.textContent = phaseCache.secondBonus
+    ? "🎁 Il bug a sorpresa è già stato trovato, ma ce n'è un altro! Vale sempre 20 punti alla prima squadra che lo segnala (10 alle altre)."
+    : "🎄 Novità: è aperto l'Emporio Natalizio! Bug Coin ogni giorno, tre negozi, l'armadio per vestire la squadra e nuovi bug da trovare.";
+  news.setAttribute("href", phaseCache.secondBonus ? "#/scoreboard" : "#/emporio");
 }
 
 function updateChrome(hash) {
@@ -99,7 +104,8 @@ function updateChrome(hash) {
   document.getElementById("nav-admin").hidden = session.role !== "admin";
   document.getElementById("current-user").textContent = logged ? session.email : "";
   const linked = { "#/leaderboard": "#/legendary", "#/legendary": "#/leaderboard" };
-  document.querySelectorAll(".nav-link").forEach((a) => a.classList.toggle("active", [hash, linked[hash]].includes(a.getAttribute("href"))));
+  const here = hash.startsWith("#/emporio") ? "#/emporio" : hash;
+  document.querySelectorAll(".nav-link").forEach((a) => a.classList.toggle("active", [here, linked[here]].includes(a.getAttribute("href"))));
 }
 
 document.getElementById("logout-button").addEventListener("click", () => {

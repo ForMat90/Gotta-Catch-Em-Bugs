@@ -10,7 +10,7 @@
 
 - Si parte dal giorno stabilito dall'organizzatore e si ha tutto il tempo che serve.
 - Tutte e tre le squadre, k6/JMeter compreso, esplorano il sito **a mano** e segnalano i bug dalla pagina **Segnala un bug**.
-- Ci sono **37 bug funzionali e visivi**, sparsi ovunque, login compreso.
+- Ci sono **56 bug funzionali e visivi**, sparsi ovunque, login compreso: 37 dall'inizio e 19 arrivati il 22 dicembre con l'**Emporio Natalizio**.
 - La **prima squadra** che segnala correttamente un bug prende **5 punti**; ogni altra squadra che lo segnala dopo prende **3 punti** (una volta per squadra). Se la stessa squadra lo segnala di nuovo: 0.
 - Una segnalazione sbagliata costa **2 punti**: niente tiri alla cieca.
 - Un bug si segnala indicando la **sezione** in cui l'hai trovato e la **regola** che viola (pagina **Regole**).
@@ -18,7 +18,11 @@
 
 ### 🎁 Il bug bonus
 
-Da qualche parte si nasconde un **bug bonus**, che non è tra i 37. La prima squadra che lo segnala prende **20 punti** (le altre **10 punti**). Nessuno vi dirà dov'è.
+Da qualche parte si nasconde un **bug bonus**, che non è tra i 56. La prima squadra che lo segnala prende **20 punti** (le altre **10 punti**). Nessuno vi dirà dov'è.
+
+### 🎄 L'Emporio Natalizio
+
+Dal 22 dicembre c'è la pagina **Emporio**: tre negozi, un armadio per vestire i Bugmon e i traguardi. Si paga in **Bug Coin**, che non sono punti della gara: si ricevono alla prima entrata di ogni giorno (150 di benvenuto la prima volta, poi 20 al giorno, più un premio per le vittorie e per i traguardi raggiunti). Anche l'Emporio è pieno di bug, e si segnalano come gli altri, con le sezioni **Emporio · Bottega**, **Emporio · Armadio** ed **Emporio · Traguardi**. Se il bug lo richiede, nella segnalazione c'è anche il campo **Codice**.
 
 ## Fase 2 — Automazione (ognuno con il suo strumento)
 

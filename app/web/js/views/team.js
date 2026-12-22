@@ -1,8 +1,9 @@
 import { api } from "../api.js";
 import { h, page, rarityTag, toast, typeTag } from "../ui.js";
 import { sprite } from "../sprite.js";
+import { dress } from "../dress.js";
 
-function card(b, refresh) {
+function card(b, refresh, items = {}, i = 0) {
   const name = b.nickname || b.species.name;
   const release = async () => {
     try {
@@ -18,7 +19,7 @@ function card(b, refresh) {
     h("button", { type: "button", class: "btn btn-ghost", id: `release-no-${b.id}`, testid: "release-no", onclick: release }, "No"));
 
   return h("article", { class: "card bugmon-card team-card", id: `team-card-${b.id}`, testid: `team-card-${b.id}`, "data-id": b.id, "data-species": b.species.slug },
-    sprite(b.species),
+    i === 5 ? sprite(b.species) : dress(sprite(b.species), b.outfit, items),
     h("h3", { class: "bugmon-name", id: `bugmon-name-${b.id}`, testid: "bugmon-name" }, name),
     h("p", { class: "muted bugmon-level", id: `bugmon-level-${b.id}`, testid: "bugmon-level" }, `${b.species.name} · Lv. ${b.level}`),
     h("div", { class: "tags" }, typeTag(b.species.type), rarityTag(b.species.rarity)),
@@ -47,14 +48,15 @@ function card(b, refresh) {
 export async function teamView() {
   const container = h("div", { id: "team-container" });
   const refresh = async () => {
-    const [team, me] = await Promise.all([api("/team"), api("/auth/me")]);
+    const [team, me, all] = await Promise.all([api("/team"), api("/auth/me"), api("/emporio/items").catch(() => [])]);
+    const items = Object.fromEntries(all.map((x) => [x.id, x]));
     container.replaceChildren(
       h("div", { class: "toolbar" },
         h("p", { id: "team-count", testid: "team-count" }, `${team.length} / 6 Bugmon`),
         h("p", { class: "muted", id: "trainer-record", testid: "trainer-record" }, `${me.points} punti · ${me.wins} vittorie · ${me.losses} sconfitte`),
         h("a", { href: "#/centro", class: "btn btn-ghost", id: "go-centro", testid: "go-centro" }, "Centro Bugmon"),
         h("a", { href: "#/leaderboard", class: "btn btn-ghost", id: "go-leaderboard", testid: "go-leaderboard" }, "Vedi classifica")),
-      h("div", { class: "grid", id: "team-grid", testid: "team-grid" }, team.map((b) => card(b, refresh))));
+      h("div", { class: "grid", id: "team-grid", testid: "team-grid" }, team.map((b, i) => card(b, refresh, items, i))));
   };
   await refresh();
   return page("team", "Il tuo team", container);

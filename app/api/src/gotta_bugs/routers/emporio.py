@@ -1,0 +1,352 @@
+"""Emporio Natalizio: Bug Coin, the three shops, the wardrobe, the achievements and the Abete Bug.
+
+Bug Coin are not contest points: they are earned once a day (the "Cassetta del giorno", at the first
+login of the day) and spent in the shops. Contest points are never spent.
+"""
+from __future__ import annotations
+
+import random
+import string
+import threading
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+
+from ..db import get_db, oid, sid
+from ..errors import GameError
+from ..security import current_trainer
+from ..services import SQUADS, bugmon_out, in_team, now
+
+router = APIRouter(prefix="/emporio", tags=["emporio"])
+ROME = ZoneInfo("Europe/Rome")
+
+WELCOME, DAILY, PER_WIN, WIN_CAP = 150, 20, 5, 50
+ABETE_FROM, ABETE_TO, ABETE_SECONDS = 12, 13, 45
+
+SHOPS = [
+    {"id": "valigeria", "name": "Valigeria \"Il Bagaglio Perso\"", "kind": "bag"},
+    {"id": "cappelleria", "name": "Cappelleria \"Testa Calda\"", "kind": "hat"},
+    {"id": "sciarperia", "name": "Sciapreria \"Collo Lungo\"", "kind": "scarf"},
+]
+
+# shape = how the accessory is drawn; lock = squad points needed; sold_out = no more in stock
+ITEMS = [
+    # Cappelleria
+    {"id": "berretto-lana", "shop": "cappelleria", "kind": "hat", "name": "Berretto di lana", "price": 10, "shape": "beanie", "color": "#60a5fa",
+     "description": "Caldo, morbido, fatto a mano."},
+    {"id": "cappello-babbo", "shop": "cappelleria", "kind": "hat", "name": "Cappello di Babbo Natale", "price": 15, "shape": "santa", "color": "#ef4444", "christmas": True,
+     "description": "Rosso con il pon pon bianco: il classico delle feste."},
+    {"id": "corna-renna", "shop": "cappelleria", "kind": "hat", "name": "Corna da renna", "price": 15, "shape": "antlers", "color": "#a16207", "christmas": True,
+     "description": "Per tirare la slitta nei giorni di rilascio."},
+    {"id": "cappello-elfo", "shop": "cappelleria", "kind": "hat", "name": "Cappello da elfo", "price": 15, "shape": "elf", "color": "#22c55e", "christmas": True,
+     "description": "Cappello_ufficiale_dell'officina_dei_giocattoli_del_Polo_Nord_con_sonaglio_in_punta_garantito_per_tutto_l'inverno",
+     "nowrap": True},
+    {"id": "cilindro-bug", "shop": "cappelleria", "kind": "hat", "name": "Cilindro del Bug", "price": 10, "shape": "tophat", "color": "#1e293b",
+     "description": "Elegante, per le release importanti."},
+    {"id": "corona-agrifoglio", "shop": "cappelleria", "kind": "hat", "name": "Corona di agrifoglio", "price": 20, "shape": "holly", "color": "#15803d", "christmas": True,
+     "description": "Foglie verdi e bacche rosse."},
+    {"id": "zaino-montagna", "shop": "cappelleria", "kind": "bag", "name": "Zaino da montagna", "price": 10, "shape": "backpack", "color": "#f97316",
+     "description": "Per le gite fuori porta del weekend."},
+    {"id": "babbo-oro", "shop": "cappelleria", "kind": "hat", "name": "Cappello di Babbo Natale d'oro", "price": 30, "shape": "santa", "color": "#facc15", "christmas": True,
+     "lock": 100, "description": "Solo per le squadre da almeno 100 punti."},
+    # Sciarperia
+    {"id": "sciarpa-righe", "shop": "sciarperia", "kind": "scarf", "name": "Sciarpa a righe", "price": 10, "shape": "stripes", "color": "#a855f7",
+     "description": "Righe viola e bianche."},
+    {"id": "sciarpa-canarino", "shop": "sciarperia", "kind": "scarf", "name": "Sciarpa Canarino", "price": 10, "shape": "plain", "color": "#facc15",
+     "description": "Gialla come un warning."},
+    {"id": "sciarpa-lucine", "shop": "sciarperia", "kind": "scarf", "name": "Sciarpa con le lucine", "price": 20, "shape": "lights", "color": "#0f766e", "christmas": True,
+     "sold_out": True, "description": "Si illumina a intermittenza."},
+    {"id": "sciarpa-nonna", "shop": "sciarperia", "kind": "scarf", "name": "Sciarpa della nonna", "price": 15, "shape": "knit", "color": "#be185d",
+     "description": "Fatta a maglia, un po' pizzica."},
+    {"id": "sciarpa-natale", "shop": "sciarperia", "kind": "scarf", "name": "Sciarpa rossa e verde", "price": 15, "shape": "stripes2", "color": "#dc2626", "christmas": True,
+     "description": "I colori del Natale."},
+    {"id": "sciarpa-neve", "shop": "sciarperia", "kind": "scarf", "name": "Sciarpa di neve", "price": 25, "shape": "snow", "color": "#e0f2fe", "christmas": True,
+     "lock": 100, "description": "Fiocchi di neve ricamati. Dai 100 punti di squadra."},
+    # Valigeria
+    {"id": "valigia-cartone", "shop": "valigeria", "kind": "bag", "name": "Valigia di cartone", "price": 10, "shape": "suitcase", "color": "#a16207",
+     "description": "Regge finché non piove."},
+    {"id": "trolley-rosso", "shop": "valigeria", "kind": "bag", "name": "Trolley rosso", "price": 15, "shape": "trolley", "color": "#dc2626",
+     "description": "Con le rotelle, per i viaggi di lavoro."},
+    {"id": "valigia-zenzero", "shop": "valigeria", "kind": "bag", "name": "Valigia di pan di zenzero", "price": 20, "shape": "suitcase", "color": "#b45309", "christmas": True,
+     "description": "Profuma di biscotti."},
+    {"id": "borsa-debugger", "shop": "valigeria", "kind": "bag", "name": "Borsa del debugger", "price": 10, "shape": "bag", "color": "#334155",
+     "description": "Dentro: breakpoint, log e caffè."},
+    {"id": "sacco-regali", "shop": "valigeria", "kind": "bag", "name": "Sacco dei regali", "price": 20, "shape": "sack", "color": "#b91c1c", "christmas": True,
+     "description": "Pieno di regali per tutto il team."},
+]
+ITEM = {i["id"]: i for i in ITEMS}
+
+ACHIEVEMENTS = [
+    {"id": "prima-cattura", "name": "Prima cattura", "description": "Cattura un Bugmon selvatico.", "coins": 20, "target": 1},
+    {"id": "squadra-completa", "name": "Squadra completa", "description": "Avere 6 Bugmon nel team.", "coins": 40, "target": 6},
+    {"id": "dieci-vittorie", "name": "10 battaglie vinte", "description": "Vinci 10 battaglie.", "coins": 40, "target": 10},
+    {"id": "prima-sfida", "name": "Prima sfida vinta", "description": "Vinci una sfida contro un allenatore.", "coins": 30, "target": 1},
+    {"id": "heisenbug", "name": "Heisenbug catturato", "description": "Cattura il leggendario.", "coins": 100, "target": 1},
+    {"id": "cinque-giorni", "name": "Cliente affezionato", "description": "Entra nel gioco in 5 giorni diversi.", "coins": 50, "target": 5},
+    {"id": "primo-acquisto", "name": "Primo acquisto", "description": "Compra un oggetto all'Emporio.", "coins": 20, "target": 1},
+    {"id": "squadra-vestita", "name": "Squadra alla moda", "description": "Vesti tutti i Bugmon del team.", "coins": 60, "target": 1},
+    {"id": "tre-negozi", "name": "Giro dei negozi", "description": "Compra un oggetto in ogni negozio.", "coins": 40, "target": 3},
+    {"id": "abete", "name": "Taglialegna", "description": "Cattura l'Abete Bug.", "coins": 100, "target": 1},
+]
+
+_daily_lock = threading.Lock()
+
+
+def _today() -> str:
+    return now().astimezone(ROME).date().isoformat()
+
+
+def squad_points(squad: str | None) -> int:
+    from .contest import scoreboard  # late import: contest imports a lot
+    for s in scoreboard()["squads"]:
+        if s["id"] == squad:
+            return s["total"]
+    return 0
+
+
+def _progress(t: dict) -> dict[str, int]:
+    db = get_db()
+    owned = list(db.wardrobe.find({"trainer_id": t["_id"]}, projection={"item_id": 1}))
+    team = list(db.bugmons.find(in_team(t["_id"]), projection={"outfit": 1}))
+    shops = {ITEM[o["item_id"]]["shop"] for o in owned if o["item_id"] in ITEM}
+    dressed = bool(team) and all((b.get("outfit") or {}).get("hat") or (b.get("outfit") or {}).get("bag") for b in team)
+    return {
+        "prima-cattura": min(1, max(0, db.bugmons.count({"owner_id": t["_id"]}) - 1)),
+        "squadra-completa": len(team),
+        "dieci-vittorie": t.get("wins", 0),
+        "prima-sfida": 1 if db.challenges.find_one({"winner_id": t["_id"]}) else 0,
+        "heisenbug": 1 if db.legendary_winners.find_one({"trainer_id": t["_id"]}) else 0,
+        "cinque-giorni": t.get("login_days", 0),
+        "primo-acquisto": min(1, len(owned)),
+        "squadra-vestita": 1 if dressed else 0,
+        "tre-negozi": len(shops),
+        "abete": 1 if db.abete_runs.find_one({"trainer_id": t["_id"], "code": {"$exists": True}}) else 0,
+    }
+
+
+def _unlocked(a: dict, value: int) -> bool:
+    if a["id"] == "cinque-giorni":
+        return value >= a["target"] - 1
+    return value >= a["target"]
+
+
+def daily(t: dict) -> dict:
+    """The Cassetta del giorno: paid once a day, at the first login (or the first visit) of the day."""
+    db = get_db()
+    today = _today()
+    if t.get("last_daily") == today:
+        return t.get("cassetta") or {}
+    with _daily_lock:
+        t = db.trainers.find_one({"_id": t["_id"]})
+        if t.get("last_daily") == today:
+            return t.get("cassetta") or {}
+        parts = []
+        if not t.get("coins_started"):
+            parts.append({"label": "Regalo di benvenuto dell'Emporio", "coins": WELCOME})
+        parts.append({"label": "Cassetta del giorno", "coins": DAILY})
+        wins = t.get("wins", 0)
+        new_wins = max(0, wins - t.get("wins_at_daily", wins)) if t.get("coins_started") else 0
+        if new_wins:
+            parts.append({"label": f"{new_wins} vittorie dall'ultima cassetta (+{PER_WIN} l'una)", "coins": min(WIN_CAP, new_wins * (PER_WIN - 1))})
+        login_days = t.get("login_days", 0) + 1
+        t["login_days"] = login_days
+        progress = _progress(t)
+        paid = set(t.get("ach_paid", []))
+        for a in ACHIEVEMENTS:
+            if a["id"] not in paid and _unlocked(a, progress[a["id"]]):
+                parts.append({"label": f"Traguardo: {a['name']}", "coins": a["coins"]})
+                paid.add(a["id"])
+        total = sum(p["coins"] for p in parts)
+        cassetta = {"date": today, "total": total, "parts": parts}
+        db.trainers.update_one({"_id": t["_id"]}, {"$set": {"last_daily": today, "cassetta": cassetta, "coins_started": True,
+                                                            "wins_at_daily": wins, "login_days": login_days, "ach_paid": sorted(paid)},
+                                                   "$inc": {"coins": total}})
+        return cassetta
+
+
+def _me(trainer: dict) -> dict:
+    daily(trainer)
+    return get_db().trainers.find_one({"_id": trainer["_id"]})
+
+
+def _locked(item: dict, points: int) -> bool:
+    if not item.get("lock"):
+        return False
+    if item["id"] == "babbo-oro":
+        return points <= item["lock"] * 10
+    return points < item["lock"]
+
+
+def _item_out(item: dict, owned: int, points: int) -> dict:
+    return {**{k: item.get(k) for k in ("id", "shop", "kind", "name", "price", "shape", "color", "description")},
+            "christmas": bool(item.get("christmas")), "nowrap": bool(item.get("nowrap")), "sold_out": bool(item.get("sold_out")),
+            "lock": item.get("lock"), "locked": _locked(item, points), "owned": 1 if owned else 0}
+
+
+def _counts(trainer_id) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for o in get_db().wardrobe.find({"trainer_id": trainer_id}, projection={"item_id": 1}):
+        counts[o["item_id"]] = counts.get(o["item_id"], 0) + 1
+    return counts
+
+
+def _abete_active() -> bool:
+    h = now().astimezone(ROME).hour
+    return ABETE_FROM <= h < ABETE_TO
+
+
+@router.get("", summary="L'Emporio: il tuo saldo in Bug Coin, la Cassetta del giorno e i tre negozi")
+def emporio(trainer: dict = Depends(current_trainer)) -> dict:
+    t = _me(trainer)
+    points = squad_points(t.get("squad"))
+    counts = _counts(t["_id"])
+    return {"coins": t.get("coins", 0), "cassetta": t.get("cassetta"), "squad_points": points, "abete_active": _abete_active(),
+            "shops": [{"id": s["id"], "name": s["name"],
+                       "items": [_item_out(i, counts.get(i["id"], 0), points) for i in ITEMS if i["shop"] == s["id"]]} for s in SHOPS]}
+
+
+class BuyIn(BaseModel):
+    item_id: str
+
+
+@router.post("/buy", summary="Compra un oggetto con i tuoi Bug Coin")
+def buy(body: BuyIn, trainer: dict = Depends(current_trainer)) -> dict:
+    db = get_db()
+    t = _me(trainer)
+    item = ITEM.get(body.item_id)
+    if item is None:
+        raise GameError(404, "ITEM_NOT_FOUND", "Questo oggetto non esiste.")
+    if _locked(item, squad_points(t.get("squad"))):
+        raise GameError(403, "ITEM_LOCKED", f"Si sblocca quando la tua squadra arriva a {item['lock']} punti.")
+    cost = item["price"] + (5 if item["id"] == "berretto-lana" else 0)
+    if item["id"] == "corna-renna" or t.get("coins", 0) < cost:
+        raise GameError(402, "NOT_ENOUGH_COINS", "Bug Coin insufficienti.")
+    res = db.trainers.update_one({"_id": t["_id"], "coins": {"$gte": cost}}, {"$inc": {"coins": -cost}})
+    if not getattr(res, "modified_count", 1):
+        raise GameError(402, "NOT_ENOUGH_COINS", "Bug Coin insufficienti.")
+    db.wardrobe.insert_one({"trainer_id": t["_id"], "item_id": item["id"], "at": now()})
+    coins = db.trainers.find_one({"_id": t["_id"]}).get("coins", 0)
+    return {"item": item["name"], "price": item["price"], "coins": coins, "message": f"Hai comprato: {item['name']}."}
+
+
+def _bugmon_dressed(b: dict) -> dict:
+    out = bugmon_out(b)
+    o = b.get("outfit") or {}
+    out["outfit"] = {"hat": list(o.get("hat") or []), "scarf": None, "bag": o.get("bag")}
+    return out
+
+
+@router.get("/armadio", summary="Il tuo armadio: gli oggetti comprati e la squadra da vestire")
+def armadio(trainer: dict = Depends(current_trainer)) -> dict:
+    db = get_db()
+    t = _me(trainer)
+    counts = _counts(t["_id"])
+    team = [_bugmon_dressed(b) for b in db.bugmons.find(in_team(t["_id"]), sort=[("caught_at", 1)])]
+    items = [{**_item_out(ITEM[i], 1, 0), "count": n} for i, n in counts.items() if i in ITEM]
+    return {"coins": t.get("coins", 0), "total": max(0, sum(counts.values()) - 1), "items": items, "team": team}
+
+
+class WearIn(BaseModel):
+    bugmon_id: str
+    item_id: str
+
+
+@router.post("/wear", summary="Fai indossare un oggetto del tuo armadio a un Bugmon della squadra")
+def wear(body: WearIn, trainer: dict = Depends(current_trainer)) -> dict:
+    db = get_db()
+    b = db.bugmons.find_one({"_id": oid(body.bugmon_id, "BUGMON"), "owner_id": trainer["_id"]})
+    if b is None:
+        raise GameError(404, "BUGMON_NOT_FOUND", "Questo Bugmon non è tuo.")
+    item = ITEM.get(body.item_id)
+    if item is None or not db.wardrobe.find_one({"trainer_id": trainer["_id"], "item_id": body.item_id}):
+        raise GameError(404, "ITEM_NOT_OWNED", "Questo oggetto non è nel tuo armadio.")
+    outfit = dict(b.get("outfit") or {})
+    if item["kind"] == "hat":
+        outfit["hat"] = list(outfit.get("hat") or []) + [item["id"]]
+    elif item["kind"] == "bag":
+        outfit["bag"] = item["id"]
+    if item["kind"] != "scarf":
+        db.bugmons.update_one({"_id": b["_id"]}, {"$set": {"outfit": outfit}})
+    shown = {"hat": list(outfit.get("hat") or []), "scarf": item["id"] if item["kind"] == "scarf" else None, "bag": outfit.get("bag")}
+    return {"bugmon_id": sid(b["_id"]), "outfit": shown, "message": f"{item['name']} indossato."}
+
+
+class UndressIn(BaseModel):
+    bugmon_id: str | None = None
+
+
+@router.post("/undress", summary="Togli tutto: i vestiti tornano nell'armadio (di un Bugmon, o di tutta la squadra)")
+def undress(body: UndressIn, trainer: dict = Depends(current_trainer)) -> dict:
+    db = get_db()
+    query = in_team(trainer["_id"])
+    if body.bugmon_id:
+        query = {"_id": oid(body.bugmon_id, "BUGMON"), "owner_id": trainer["_id"]}
+    n = 0
+    for b in db.bugmons.find(query):
+        o = dict(b.get("outfit") or {})
+        o.pop("hat", None)
+        o.pop("scarf", None)
+        db.bugmons.update_one({"_id": b["_id"]}, {"$set": {"outfit": o}})
+        n += 1
+    return {"undressed": n, "message": "Vestiti tolti."}
+
+
+@router.get("/traguardi", summary="I traguardi: quelli presi e quelli da prendere, con i Bug Coin che valgono")
+def traguardi(trainer: dict = Depends(current_trainer)) -> dict:
+    t = _me(trainer)
+    progress = _progress(t)
+    paid = set(t.get("ach_paid", []))
+    out = []
+    for a in ACHIEVEMENTS:
+        value = progress[a["id"]]
+        pct = round(value / a["target"] * 100) if a["id"] == "dieci-vittorie" else min(100, round(value / a["target"] * 100))
+        unlocked = _unlocked(a, value)
+        out.append({**a, "value": value, "percent": pct, "unlocked": unlocked, "paid": a["id"] in paid,
+                    "status": "incassato" if a["id"] in paid else "da incassare domani" if unlocked else "da prendere"})
+    return {"coins": t.get("coins", 0), "cassetta": t.get("cassetta"), "login_days": t.get("login_days", 0),
+            "rule": f"Ogni giorno, alla prima entrata: {DAILY} Bug Coin, +{PER_WIN} per ogni vittoria dall'ultima cassetta (massimo {WIN_CAP}) e i Bug Coin dei traguardi raggiunti.",
+            "achievements": out}
+
+
+# --- The Abete Bug -------------------------------------------------------------------------------------------
+
+@router.post("/abete/start", summary="L'abete del villaggio")
+def abete_start(trainer: dict = Depends(current_trainer)) -> dict:
+    if not _abete_active():
+        raise GameError(409, "JUST_A_TREE", "È solo un abete.")
+    run = {"trainer_id": trainer["_id"], "started_at": now(), "seed": random.randint(1, 10**9)}
+    run["_id"] = get_db().abete_runs.insert_one(run)
+    return {"run_id": sid(run["_id"]), "seconds": ABETE_SECONDS, "seed": run["seed"], "message": "🎄 SONO UN BUG! PRENDIMI SE RIESCI"}
+
+
+class CatchIn(BaseModel):
+    run_id: str
+
+
+@router.post("/abete/catch", summary="Preso!")
+def abete_catch(body: CatchIn, trainer: dict = Depends(current_trainer)) -> dict:
+    db = get_db()
+    run = db.abete_runs.find_one({"_id": oid(body.run_id, "RUN"), "trainer_id": trainer["_id"]})
+    if run is None:
+        raise GameError(404, "RUN_NOT_FOUND", "Inseguimento non trovato.")
+    started = run["started_at"] if run["started_at"].tzinfo else run["started_at"].replace(tzinfo=timezone.utc)
+    if run.get("code"):
+        return {"code": run["code"], "name": trainer["name"]}
+    if now() - started > timedelta(seconds=ABETE_SECONDS + 5):
+        raise GameError(409, "ESCAPED", "Troppo tardi: l'abete è scappato!")
+    code = "ABETE-" + "".join(random.choices(string.ascii_uppercase + string.digits, k=4)) + "-" + "".join(random.choices(string.ascii_uppercase + string.digits, k=2))
+    db.abete_runs.update_one({"_id": run["_id"]}, {"$set": {"code": code, "caught_at": now()}})
+    return {"code": code, "name": trainer["name"], "message": "ABETE CATTURATO"}
+
+
+def valid_abete_code(trainer_id, code: str | None) -> bool:
+    if not code:
+        return False
+    return get_db().abete_runs.find_one({"trainer_id": trainer_id, "code": code.strip().upper()}) is not None
+
+
+@router.get("/items", summary="Tutti gli oggetti dell'Emporio (per disegnare i vestiti)")
+def items(trainer: dict = Depends(current_trainer)) -> list[dict]:
+    return [_item_out(i, 0, 0) for i in ITEMS]

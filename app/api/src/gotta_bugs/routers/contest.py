@@ -13,6 +13,7 @@ from ..security import current_trainer
 from ..services import SQUADS, now
 
 router = APIRouter(tags=["contest"])
+ABETE_FP = rules.fingerprint("EMP", "EMP-08")  # the Abete Bug: valid only with the catch code of whoever reports it
 
 PHASES = {0: "In attesa di iniziare", 1: "Fase 1 — Caccia libera", 2: "Fase 2 — Automazione", 3: "Gara conclusa"}
 FIND_POINTS, WRONG_POINTS, HIDDEN_BONUS_POINTS = 5, -2, 20
@@ -38,6 +39,7 @@ class ReportIn(BaseModel):
     test_name: str | None = Field(default=None, max_length=200, description="Fase 2: nome del test automatico")
     link: str | None = Field(default=None, max_length=500, description="Fase 2: link alla pipeline o al report")
     squad: str | None = Field(default=None, description="Solo per l'admin, per le prove: la squadra a nome della quale segnalare")
+    code: str | None = Field(default=None, max_length=40, description="Facoltativo: il codice che un bug ti ha dato, se te ne ha dato uno")
     screenshot: str | None = Field(default=None, max_length=1_400_000,
                                    description="Facoltativo: uno screenshot come data URL (PNG, JPEG o WebP, circa 1 MB al massimo)")
 
@@ -70,6 +72,11 @@ def get_contest() -> dict:
     second_bonus = bonus_found and db.claims.find_one({"_id": rules.SPECIAL_FP}) is None
     return {"phase": s["phase"], "phase_label": PHASES[s["phase"]], "second_bonus": second_bonus,
             "squads": [{"id": k, "name": v} for k, v in SQUADS.items()]}
+
+
+def valid_abete_code(trainer_id, code):
+    from .emporio import valid_abete_code as check
+    return check(trainer_id, code)
 
 
 def score_phase1(db, report: dict, fp: str, kind: str, squad: str, section: str) -> None:
@@ -139,6 +146,8 @@ def create_report(body: ReportIn, trainer: dict = Depends(current_trainer)) -> d
         report.update(status="WRONG", points=WRONG_POINTS, message="Non è un bug valido per questa sezione e regola: -2 punti.")
     elif phase == 1 and kind == "c":
         report.update(status="LOAD", points=0, message="È un bug di carico: vale nella Fase 2, per la squadra k6/JMeter.")
+    elif phase == 1 and fp == ABETE_FP and not valid_abete_code(trainer["_id"], body.code):
+        report.update(status="WRONG", points=WRONG_POINTS, message="Non è un bug valido per questa sezione e regola: -2 punti.")
     elif phase == 1:
         score_phase1(db, report, fp, kind, squad, section)
     elif CATEGORY_OF_SQUAD[squad] != ("f" if kind == "b" else kind):

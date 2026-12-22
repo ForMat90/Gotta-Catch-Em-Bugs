@@ -44,6 +44,7 @@ def bugmon_out(b: dict) -> dict:
         "stats": stats,
         "moves": list(s.moves),
         "caught_at": b.get("caught_at"),
+        "outfit": {"hat": list((b.get("outfit") or {}).get("hat") or []), "scarf": None, "bag": (b.get("outfit") or {}).get("bag")},
     }
 
 

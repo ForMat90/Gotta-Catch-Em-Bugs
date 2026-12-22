@@ -282,7 +282,7 @@ def reset_game() -> dict:
     keep = [t["_id"] for t in db.trainers.find({"$or": [{"role": "admin"}, {"system": True}, {"npc": True}]})]
     removed = db.trainers.delete_many({"_id": {"$nin": keep}}).deleted_count
     db.bugmons.delete_many({"owner_id": {"$nin": keep}})
-    for name in ("encounters", "battles", "challenges", "legendary_winners", "legendary_attempts"):
+    for name in ("encounters", "battles", "challenges", "legendary_winners", "legendary_attempts", "wardrobe", "abete_runs"):
         getattr(db, name).delete_many({})
     return {"status": "reset", "trainers_removed": removed}
 

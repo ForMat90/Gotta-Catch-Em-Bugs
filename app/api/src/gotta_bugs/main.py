@@ -18,7 +18,7 @@ from .db import get_db
 from .errors import GameError, game_error_handler
 from .game import data
 from .metrics import InFlightMiddleware
-from .routers import (admin, auth, backup, battles, bugdex, centro, challenges, contest, encounters, leaderboard, legendary, loadtest,
+from .routers import (admin, auth, backup, emporio, battles, bugdex, centro, challenges, contest, encounters, leaderboard, legendary, loadtest,
                       system, team)
 from .npc import seed_npcs
 from .security import hash_password
@@ -112,7 +112,7 @@ def create_app() -> FastAPI:
     app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins, allow_methods=["*"], allow_headers=["*"])
     app.add_exception_handler(GameError, game_error_handler)
     for module in (system, auth, bugdex, encounters, team, centro, battles, challenges, leaderboard, legendary, contest,
-                   loadtest, admin, backup):
+                   loadtest, admin, backup, emporio):
         app.include_router(module.router, prefix="/api")
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
