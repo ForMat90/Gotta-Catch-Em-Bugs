@@ -1,4 +1,4 @@
-// The Abete Bug chase: maze generation and the tree's escape logic (no DOM, so it can be tested on its own).
+// Maze chase: maze generation and escape logic (no DOM, so it can be tested on its own).
 export const N = 21;          // maze size in cells (odd)
 export const TREE_MS = 170;   // the tree takes one step every TREE_MS
 export const PLAYER_MS = 150; // the player can't move faster than this (held keys repeat quickly)

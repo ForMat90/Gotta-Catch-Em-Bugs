@@ -560,3 +560,10 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
   padding: .15rem .6rem .15rem .9rem; border-radius: 4px; clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%); transform: rotate(4deg); }
 .stall .tag.sold-out { display: inline-block; margin-bottom: .3rem; }
 .shop-valigeria { --shop: #b91c1c; } .shop-cappelleria { --shop: #15803d; } .shop-sciarperia { --shop: #1d4ed8; }
+.worn { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 40px; margin-top: .3rem; }
+.worn-chip { display: inline-flex; padding: 3px; border-radius: 10px; border: 1px solid var(--line); background: #1e293b; cursor: grab; }
+.worn-chip.picked { outline: 2px solid #a3e635; }
+.takeoff-zone { margin: .2rem 0 1rem; padding: .9rem 1rem; border: 2px dashed #475569; border-radius: 14px; text-align: center; color: #94a3b8; transition: all .15s; }
+.takeoff-zone.ready { border-color: #fca5a5; color: #fecaca; background: #7f1d1d33; }
+.takeoff-zone.drop { border-color: #a3e635; color: #d9f99d; background: #3f621233; transform: scale(1.01); }
+.ward-free { display: block; margin-top: 2px; }

@@ -47,6 +47,10 @@ def init_db() -> None:
     for r in db.reports.find({"phase": 1, "status": "CONFIRMED", "late": True, "points": 3}):
         if rules.is_bonus(r.get("fingerprint")):
             db.reports.update_one({"_id": r["_id"]}, {"$set": {"points": 10}})
+    # one copy, one Bugmon: outfits put on before this rule lose the extra copies
+    from .routers.emporio import fix_outfits
+    for t in db.trainers.find({"coins_started": True}, projection={"_id": 1}):
+        fix_outfits(t["_id"])
     db.trainers.create_index("email")
     db.bugmons.create_index("owner_id")
     db.reports.create_index("squad")

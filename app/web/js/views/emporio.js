@@ -5,7 +5,8 @@ import { sprite } from "../sprite.js";
 import { accessory, dress } from "../dress.js";
 import { fleeStep, free, makeMaze, PLAYER_MS, TREE_MS } from "../abete.js";
 
-const scarves = {}; // scarves worn in this page session, by Bugmon id
+const LOST_SCARF = "sciarpa-natale"; // the red and green scarf is kept only in the page
+const scarves = {}; // red and green scarves worn in this page session, by Bugmon id
 
 function tabs(active) {
   const tab = (id, href, label) => h("a", { href, class: `tab${active === id ? " active" : ""}`, id: `emporio-tab-${id}`, testid: `emporio-tab-${id}` }, label);
@@ -34,7 +35,7 @@ function abeteGame(run) {
   const close = h("button", { type: "button", class: "btn btn-ghost", id: "abete-close", testid: "abete-close" }, "Chiudi");
   const pad = h("div", { class: "pad" }, ...[["↑", 0, -1], ["←", -1, 0], ["↓", 0, 1], ["→", 1, 0]].map(([l, dx, dy]) =>
     h("button", { type: "button", class: "btn btn-ghost", onclick: () => move(dx, dy) }, l)));
-  const box = h("div", { class: "outsider-overlay", id: "abete-game", testid: "abete-game", role: "dialog", "aria-label": "Prendi l'Abete Bug" },
+  const box = h("div", { class: "outsider-overlay", id: "abete-game", testid: "abete-game", role: "dialog", "aria-label": "Inseguimento" },
     h("div", { class: "card abete-card" }, h("h2", {}, "🎄 SONO UN BUG! PRENDIMI SE RIESCI"), timer, canvas, pad, status, close));
   const ctx = canvas.getContext("2d");
   let over = false, lastMove = 0, wobble = 0;
@@ -193,7 +194,7 @@ async function bottega() {
   const [data, team] = await Promise.all([api("/emporio"), api("/team").catch(() => [])]);
   const color = (team[0] && team[0].species && team[0].species.color) || "#a3e635";
   return [h("div", { class: "toolbar" }, coinsBadge(data.coins), h("p", { class: "muted small" }, `Punti della tua squadra: ${data.squad_points}`)),
-    cassetta(data.cassetta), village(data.shops, data.abete_active, color)];
+    cassetta(data.cassetta), village(data.shops, data.lights, color)];
 }
 
 async function negozio(shopId) {
@@ -238,37 +239,87 @@ async function negozio(shopId) {
 async function armadio() {
   const [data, all] = await Promise.all([api("/emporio/armadio"), api("/emporio/items")]);
   const items = Object.fromEntries(all.map((i) => [i.id, i]));
+  const owned = Object.fromEntries(data.items.map((i) => [i.id, i.count]));
   let picked = null;
-  const outfits = Object.fromEntries(data.team.map((b) => [b.id, { ...b.outfit, scarf: scarves[b.id] || null }]));
+  const outfits = Object.fromEntries(data.team.map((b) => [b.id, { ...b.outfit, scarf: b.outfit.scarf || scarves[b.id] || null }]));
+  const wornList = (o) => [...(o.hat || []), o.scarf, o.bag].filter(Boolean);
+  const wornCount = (id) => Object.values(outfits).reduce((n, o) => n + wornList(o).filter((x) => x === id).length, 0);
   const wear = async (bugmonId, itemId) => {
+    if (itemId === LOST_SCARF) { // this one lives only in the page
+      if (scarves[bugmonId] === itemId) { toast(`${items[itemId].name}: ce l'ha già.`, "info"); return; }
+      if (wornCount(itemId) >= (owned[itemId] || 0)) {
+        const other = Object.keys(scarves).find((k) => scarves[k] === itemId && k !== bugmonId);
+        if (other) { delete scarves[other]; outfits[other] = { ...outfits[other], scarf: null }; }
+      }
+    }
     try {
       const r = await api("/emporio/wear", { method: "POST", body: { bugmon_id: bugmonId, item_id: itemId } });
-      if (items[itemId].kind === "scarf") scarves[bugmonId] = itemId;
-      outfits[bugmonId] = { ...r.outfit, scarf: scarves[bugmonId] || null };
-      drawTeam();
+      if (items[itemId].kind === "scarf") { if (itemId === LOST_SCARF) scarves[bugmonId] = itemId; else delete scarves[bugmonId]; }
+      outfits[bugmonId] = { ...r.outfit, scarf: r.outfit.scarf || scarves[bugmonId] || null };
+      if (r.moved_from) outfits[r.moved_from.bugmon_id] = { ...r.moved_from.outfit, scarf: r.moved_from.outfit.scarf || scarves[r.moved_from.bugmon_id] || null };
+      toast(r.message, "ok");
+      redraw();
     } catch (err) { toast(err.message, "error"); }
   };
+  const takeOff = async (bugmonId, itemId) => {
+    try {
+      const r = await api("/emporio/takeoff", { method: "POST", body: { bugmon_id: bugmonId, item_id: itemId } });
+      if (scarves[bugmonId] === itemId) delete scarves[bugmonId];
+      outfits[bugmonId] = { ...r.outfit, scarf: r.outfit.scarf || scarves[bugmonId] || null };
+      toast(r.message, "ok");
+      redraw();
+    } catch (err) { toast(err.message, "error"); }
+  };
+  const dropped = (e) => (e.dataTransfer.getData("text/plain") || "").split(":");
+
+  const zone = h("div", { class: "takeoff-zone", id: "takeoff-zone", testid: "takeoff-zone" }, "🗄️ Trascina qui un oggetto da un Bugmon: lo togli e lo riponi nell'armadio");
+  zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("drop"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("drop"));
+  zone.addEventListener("drop", (e) => { e.preventDefault(); zone.classList.remove("drop"); const [k, b, id] = dropped(e); if (k === "off" && id) takeOff(b, id); });
+  zone.addEventListener("click", () => { if (picked && picked.from) { takeOff(picked.from, picked.id); picked = null; } });
+
   const team = h("div", { class: "grid dress-team", id: "dress-team", testid: "dress-team" });
   const drawTeam = () => team.replaceChildren(...data.team.map((b) => {
     const art = dress(sprite(b.species, { size: 130 }), outfits[b.id], items);
-    const slot = h("article", { class: "card dress-slot", id: `dress-${b.id}`, testid: "dress-slot", "data-id": b.id }, art, h("h3", {}, b.nickname || b.species.name));
+    const chips = wornList(outfits[b.id]).map((id) => {
+      const chip = h("span", { class: `worn-chip${picked && picked.from === b.id && picked.id === id ? " picked" : ""}`, testid: "worn-item", "data-id": id,
+        draggable: "true", title: `${items[id].name}: trascinalo via per toglierlo` }, accessory(items[id], 30));
+      chip.addEventListener("dragstart", (e) => { e.stopPropagation(); e.dataTransfer.setData("text/plain", `off:${b.id}:${id}`); zone.classList.add("ready"); });
+      chip.addEventListener("dragend", () => zone.classList.remove("ready"));
+      chip.addEventListener("click", (e) => { e.stopPropagation(); picked = picked && picked.from === b.id && picked.id === id ? null : { from: b.id, id }; redraw(); });
+      return chip;
+    });
+    const slot = h("article", { class: "card dress-slot", id: `dress-${b.id}`, testid: "dress-slot", "data-id": b.id }, art, h("h3", {}, b.nickname || b.species.name),
+      h("div", { class: "worn", testid: "worn" }, ...(chips.length ? chips : [h("span", { class: "muted small" }, "Niente addosso")])));
     slot.addEventListener("dragover", (e) => { e.preventDefault(); slot.classList.add("drop"); });
     slot.addEventListener("dragleave", () => slot.classList.remove("drop"));
-    slot.addEventListener("drop", (e) => { e.preventDefault(); slot.classList.remove("drop"); const id = e.dataTransfer.getData("text/plain"); if (id) wear(b.id, id); });
-    slot.addEventListener("click", () => { if (picked) { wear(b.id, picked); picked = null; drawItems(); } });
+    slot.addEventListener("drop", (e) => {
+      e.preventDefault(); slot.classList.remove("drop");
+      const [k, from, id] = dropped(e);
+      if (k === "item" && id) wear(b.id, id);
+      if (k === "off" && id && from !== b.id) wear(b.id, id); // from one Bugmon to another: it moves
+    });
+    slot.addEventListener("click", () => {
+      if (!picked) return;
+      const p = picked; picked = null;
+      if (!p.from) wear(b.id, p.id); else if (p.from !== b.id) wear(b.id, p.id); else redraw();
+    });
     return slot;
   }));
   const shelf = h("div", { class: "grid wardrobe", id: "wardrobe", testid: "wardrobe" });
   const drawItems = () => shelf.replaceChildren(...(data.items.length ? data.items.map((it) => {
     const movable = it.id !== "trolley-rosso";
-    const card = h("article", { class: `card ward-item${picked === it.id ? " picked" : ""}`, id: `ward-${it.id}`, testid: "ward-item", "data-id": it.id, draggable: movable ? "true" : "false" },
-      accessory(it, 60), h("p", { class: "small" }, it.name), h("span", { class: "tag" }, `x${it.count}`));
+    const freeN = Math.max(0, it.count - wornCount(it.id));
+    const card = h("article", { class: `card ward-item${picked && !picked.from && picked.id === it.id ? " picked" : ""}`, id: `ward-${it.id}`, testid: "ward-item", "data-id": it.id, draggable: movable ? "true" : "false" },
+      accessory(it, 60), h("p", { class: "small" }, it.name), h("span", { class: "tag" }, `x${it.count}`),
+      h("span", { class: "muted small ward-free", testid: "ward-free" }, freeN ? `${freeN} nell'armadio` : "tutti addosso"));
     if (movable) {
-      card.addEventListener("dragstart", (e) => e.dataTransfer.setData("text/plain", it.id));
-      card.addEventListener("click", () => { picked = picked === it.id ? null : it.id; drawItems(); });
+      card.addEventListener("dragstart", (e) => e.dataTransfer.setData("text/plain", `item::${it.id}`));
+      card.addEventListener("click", () => { picked = picked && !picked.from && picked.id === it.id ? null : { id: it.id }; drawItems(); });
     }
     return card;
   }) : [h("p", { class: "muted" }, "L'armadio è vuoto: passa dalla Bottega.")]));
+  const redraw = () => { zone.classList.toggle("ready", !!(picked && picked.from)); drawTeam(); drawItems(); };
   const off = h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", id: "undress-all", testid: "undress-all" }, "Togli tutto");
   off.addEventListener("click", async () => {
     try {
@@ -276,15 +327,15 @@ async function armadio() {
       Object.keys(scarves).forEach((k) => delete scarves[k]);
       const fresh = await api("/emporio/armadio");
       fresh.team.forEach((b) => { outfits[b.id] = { ...b.outfit, scarf: null }; });
-      drawTeam();
+      redraw();
       toast("Vestiti tolti.", "ok");
     } catch (err) { toast(err.message, "error"); }
   });
-  drawTeam(); drawItems();
+  redraw();
   return [h("div", { class: "toolbar" }, coinsBadge(data.coins),
       h("p", { id: "wardrobe-count", testid: "wardrobe-count" }, `Oggetti nell'armadio: ${data.total}`), off),
-    h("p", { class: "muted small" }, "Trascina un oggetto su un Bugmon, oppure clicca l'oggetto e poi il Bugmon."),
-    shelf, h("h2", {}, "La tua squadra"), team];
+    h("p", { class: "muted small" }, "Trascina un oggetto su un Bugmon, oppure clicca l'oggetto e poi il Bugmon. Ogni copia può stare su un solo Bugmon: se la metti a un altro, si sposta."),
+    shelf, h("h2", {}, "La tua squadra"), zone, team];
 }
 
 // --- Traguardi ---------------------------------------------------------------------------------------------------

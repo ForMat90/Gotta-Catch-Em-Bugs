@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from ..db import get_db, oid, sid
 from ..errors import GameError
+from ..game.data import LEGENDARY_SPECIES_ID
 from ..security import current_trainer
 from ..services import SQUADS, bugmon_out, in_team, now
 
@@ -88,7 +89,7 @@ ACHIEVEMENTS = [
     {"id": "primo-acquisto", "name": "Primo acquisto", "description": "Compra un oggetto all'Emporio.", "coins": 20, "target": 1},
     {"id": "squadra-vestita", "name": "Squadra alla moda", "description": "Vesti tutti i Bugmon del team.", "coins": 60, "target": 1},
     {"id": "tre-negozi", "name": "Giro dei negozi", "description": "Compra un oggetto in ogni negozio.", "coins": 40, "target": 3},
-    {"id": "abete", "name": "Taglialegna", "description": "Cattura l'Abete Bug.", "coins": 100, "target": 1},
+    {"id": "abete", "name": "Taglialegna", "description": "Hai preso quello che scappava.", "coins": 100, "target": 1, "secret": True},
 ]
 
 _daily_lock = threading.Lock()
@@ -117,7 +118,7 @@ def _progress(t: dict) -> dict[str, int]:
         "squadra-completa": len(team),
         "dieci-vittorie": t.get("wins", 0),
         "prima-sfida": 1 if db.challenges.find_one({"winner_id": t["_id"]}) else 0,
-        "heisenbug": 1 if db.legendary_winners.find_one({"trainer_id": t["_id"]}) else 0,
+        "heisenbug": 1 if _has_heisenbug(t["_id"]) else 0,
         "cinque-giorni": t.get("login_days", 0),
         "primo-acquisto": min(1, len(owned)),
         "squadra-vestita": 1 if dressed else 0,
@@ -166,9 +167,22 @@ def daily(t: dict) -> dict:
         return cassetta
 
 
+def _has_heisenbug(trainer_id) -> bool:
+    db = get_db()
+    return bool(db.legendary_winners.find_one({"trainer_id": trainer_id})
+                or db.bugmons.find_one({"owner_id": trainer_id, "species_id": LEGENDARY_SPECIES_ID}))
+
+
 def _me(trainer: dict) -> dict:
     daily(trainer)
-    return get_db().trainers.find_one({"_id": trainer["_id"]})
+    db = get_db()
+    t = db.trainers.find_one({"_id": trainer["_id"]})
+    # Heisenbug is paid at once, also to whoever caught it before the Emporio opened
+    if t.get("coins_started") and "heisenbug" not in (t.get("ach_paid") or []) and _has_heisenbug(t["_id"]):
+        coins = next(a["coins"] for a in ACHIEVEMENTS if a["id"] == "heisenbug")
+        db.trainers.update_one({"_id": t["_id"]}, {"$inc": {"coins": coins}, "$addToSet": {"ach_paid": "heisenbug"}})
+        t = db.trainers.find_one({"_id": t["_id"]})
+    return t
 
 
 def _locked(item: dict, points: int) -> bool:
@@ -202,7 +216,7 @@ def emporio(trainer: dict = Depends(current_trainer)) -> dict:
     t = _me(trainer)
     points = squad_points(t.get("squad"))
     counts = _counts(t["_id"])
-    return {"coins": t.get("coins", 0), "cassetta": t.get("cassetta"), "squad_points": points, "abete_active": _abete_active(),
+    return {"coins": t.get("coins", 0), "cassetta": t.get("cassetta"), "squad_points": points, "lights": _abete_active(),
             "shops": [{"id": s["id"], "name": s["name"],
                        "items": [_item_out(i, counts.get(i["id"], 0), points) for i in ITEMS if i["shop"] == s["id"]]} for s in SHOPS]}
 
@@ -234,7 +248,7 @@ def buy(body: BuyIn, trainer: dict = Depends(current_trainer)) -> dict:
 def _bugmon_dressed(b: dict) -> dict:
     out = bugmon_out(b)
     o = b.get("outfit") or {}
-    out["outfit"] = {"hat": list(o.get("hat") or []), "scarf": None, "bag": o.get("bag")}
+    out["outfit"] = {"hat": list(o.get("hat") or []), "scarf": o.get("scarf"), "bag": o.get("bag")}
     return out
 
 
@@ -263,14 +277,105 @@ def wear(body: WearIn, trainer: dict = Depends(current_trainer)) -> dict:
     if item is None or not db.wardrobe.find_one({"trainer_id": trainer["_id"], "item_id": body.item_id}):
         raise GameError(404, "ITEM_NOT_OWNED", "Questo oggetto non è nel tuo armadio.")
     outfit = dict(b.get("outfit") or {})
+    moved = None
+    if item["id"] != LOST_SCARF:
+        # one copy, one Bugmon: if every copy is already worn, it moves here from another Bugmon
+        owned = db.wardrobe.count({"trainer_id": trainer["_id"], "item_id": item["id"]})
+        team = list(db.bugmons.find(in_team(trainer["_id"]), sort=[("caught_at", 1)]))
+        if (item["kind"] in ("bag", "scarf") and outfit.get(item["kind"]) == item["id"]):
+            return {"bugmon_id": sid(b["_id"]), "outfit": _shown(outfit), "moved_from": None, "message": f"{item['name']}: ce l'ha già."}
+        if sum(_worn(m, item["id"]) for m in team) >= owned:
+            other = next((m for m in team if m["_id"] != b["_id"] and _worn(m, item["id"])), None)
+            if other is None:
+                return {"bugmon_id": sid(b["_id"]), "outfit": _shown(outfit), "moved_from": None,
+                        "message": f"Hai {owned} {item['name']}: ce l'ha già addosso questo Bugmon."}
+            oo = _take_off(dict(other.get("outfit") or {}), item["id"])
+            db.bugmons.update_one({"_id": other["_id"]}, {"$set": {"outfit": oo}})
+            moved = {"bugmon_id": sid(other["_id"]), "outfit": _shown(oo)}
     if item["kind"] == "hat":
         outfit["hat"] = list(outfit.get("hat") or []) + [item["id"]]
     elif item["kind"] == "bag":
         outfit["bag"] = item["id"]
-    if item["kind"] != "scarf":
-        db.bugmons.update_one({"_id": b["_id"]}, {"$set": {"outfit": outfit}})
-    shown = {"hat": list(outfit.get("hat") or []), "scarf": item["id"] if item["kind"] == "scarf" else None, "bag": outfit.get("bag")}
-    return {"bugmon_id": sid(b["_id"]), "outfit": shown, "message": f"{item['name']} indossato."}
+    elif item["id"] == LOST_SCARF:
+        outfit.pop("scarf", None)  # the red and green scarf is never saved: it's gone after a reload
+    else:
+        outfit["scarf"] = item["id"]
+    db.bugmons.update_one({"_id": b["_id"]}, {"$set": {"outfit": outfit}})
+    shown = {**_shown(outfit), "scarf": item["id"] if item["kind"] == "scarf" else outfit.get("scarf")}
+    return {"bugmon_id": sid(b["_id"]), "outfit": shown, "moved_from": moved,
+            "message": f"{item['name']} spostato qui." if moved else f"{item['name']} indossato."}
+
+
+LOST_SCARF = "sciarpa-natale"
+
+
+def fix_outfits(trainer_id) -> int:
+    """Takes off the copies a trainer is wearing beyond those bought. Returns how many came off."""
+    db = get_db()
+    left = {}
+    for o in db.wardrobe.find({"trainer_id": trainer_id}, projection={"item_id": 1}):
+        left[o["item_id"]] = left.get(o["item_id"], 0) + 1
+    removed = 0
+    for b in db.bugmons.find({"owner_id": trainer_id}, sort=[("caught_at", 1)]):
+        o = dict(b.get("outfit") or {})
+        if not o:
+            continue
+        before = removed
+        hats = []
+        for h in o.get("hat") or []:
+            if left.get(h, 0) > 0:
+                left[h] -= 1; hats.append(h)
+            else:
+                removed += 1
+        o["hat"] = hats
+        for k in ("bag", "scarf"):
+            if o.get(k):
+                if left.get(o[k], 0) > 0:
+                    left[o[k]] -= 1
+                else:
+                    o.pop(k); removed += 1
+        if removed != before:
+            db.bugmons.update_one({"_id": b["_id"]}, {"$set": {"outfit": o}})
+    return removed
+
+
+def _worn(m: dict, item_id: str) -> int:
+    o = m.get("outfit") or {}
+    return list(o.get("hat") or []).count(item_id) + (o.get("bag") == item_id) + (o.get("scarf") == item_id)
+
+def _shown(outfit: dict) -> dict:
+    return {"hat": list(outfit.get("hat") or []), "scarf": outfit.get("scarf"), "bag": outfit.get("bag")}
+
+
+def _take_off(outfit: dict, item_id: str) -> dict:
+    hats = list(outfit.get("hat") or [])
+    if item_id in hats:
+        hats.remove(item_id)
+        outfit["hat"] = hats
+    elif outfit.get("bag") == item_id:
+        outfit.pop("bag", None)
+    elif outfit.get("scarf") == item_id:
+        outfit.pop("scarf", None)
+    return outfit
+
+
+class TakeOffIn(BaseModel):
+    bugmon_id: str
+    item_id: str
+
+
+@router.post("/takeoff", summary="Togli un oggetto da un Bugmon e rimettilo nell'armadio")
+def takeoff(body: TakeOffIn, trainer: dict = Depends(current_trainer)) -> dict:
+    db = get_db()
+    b = db.bugmons.find_one({"_id": oid(body.bugmon_id, "BUGMON"), "owner_id": trainer["_id"]})
+    if b is None:
+        raise GameError(404, "BUGMON_NOT_FOUND", "Questo Bugmon non è tuo.")
+    item = ITEM.get(body.item_id)
+    if item is None:
+        raise GameError(404, "ITEM_NOT_FOUND", "Oggetto sconosciuto.")
+    outfit = _take_off(dict(b.get("outfit") or {}), item["id"])
+    db.bugmons.update_one({"_id": b["_id"]}, {"$set": {"outfit": outfit}})
+    return {"bugmon_id": sid(b["_id"]), "outfit": _shown(outfit), "message": f"{item['name']} rimesso nell'armadio."}
 
 
 class UndressIn(BaseModel):
@@ -303,6 +408,8 @@ def traguardi(trainer: dict = Depends(current_trainer)) -> dict:
         value = progress[a["id"]]
         pct = round(value / a["target"] * 100) if a["id"] == "dieci-vittorie" else min(100, round(value / a["target"] * 100))
         unlocked = _unlocked(a, value)
+        if a.get("secret") and not unlocked:
+            a = {**a, "name": "Traguardo segreto", "description": "Si scopre solo quando lo prendi."}
         out.append({**a, "value": value, "percent": pct, "unlocked": unlocked, "paid": a["id"] in paid,
                     "status": "incassato" if a["id"] in paid else "da incassare domani" if unlocked else "da prendere"})
     return {"coins": t.get("coins", 0), "cassetta": t.get("cassetta"), "login_days": t.get("login_days", 0),
@@ -312,7 +419,7 @@ def traguardi(trainer: dict = Depends(current_trainer)) -> dict:
 
 # --- The Abete Bug -------------------------------------------------------------------------------------------
 
-@router.post("/abete/start", summary="L'abete del villaggio")
+@router.post("/abete/start", include_in_schema=False)
 def abete_start(trainer: dict = Depends(current_trainer)) -> dict:
     if not _abete_active():
         raise GameError(409, "JUST_A_TREE", "È solo un abete.")
@@ -325,7 +432,7 @@ class CatchIn(BaseModel):
     run_id: str
 
 
-@router.post("/abete/catch", summary="Preso!")
+@router.post("/abete/catch", include_in_schema=False)
 def abete_catch(body: CatchIn, trainer: dict = Depends(current_trainer)) -> dict:
     db = get_db()
     run = db.abete_runs.find_one({"_id": oid(body.run_id, "RUN"), "trainer_id": trainer["_id"]})
