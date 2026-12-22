@@ -298,4 +298,11 @@ def _scoreboard() -> dict:
                      "functional_found": sum(c.get("kind", "f") == "f" for c in claims if ":" not in c["_id"]),
                      "load_total": sum(b["kind"] == "c" for b in catalog.bugs()),
                      "hidden_bonus_found": any(c.get("kind") == "b" and c["_id"] != ABETE_FP for c in claims),
-                     "special_found": any(c["_id"] == rules.SPECIAL_FP for c in claims)}}
+                     "special_found": any(c["_id"] == rules.SPECIAL_FP for c in claims),
+                     "bonus_total": 3,  # the hidden bonus, the swarm and the maze
+                     "bonus_found": sum(any(c["_id"] == fp for c in claims) for fp in _bonus_fps())}}
+
+
+def _bonus_fps() -> list[str]:
+    hidden = [fp for fp, k in rules._FINGERPRINTS.items() if k == "b" and fp != ABETE_FP]
+    return hidden[:1] + [rules.SPECIAL_FP, ABETE_FP]

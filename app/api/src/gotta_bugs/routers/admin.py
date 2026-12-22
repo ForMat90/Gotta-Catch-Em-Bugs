@@ -104,8 +104,8 @@ def validate(report_id: str, body: ValidateIn | None = None) -> dict:
     r = db.reports.find_one({"_id": oid(report_id, "REPORT")})
     if r is None:
         raise GameError(404, "REPORT_NOT_FOUND", "Segnalazione non trovata.")
-    if r["status"] != "WRONG":
-        raise GameError(409, "NOT_WRONG", "Si possono convalidare solo le segnalazioni sbagliate.")
+    if r["status"] not in ("WRONG", "DUPLICATE"):
+        raise GameError(409, "NOT_WRONG", "Si possono convalidare solo le segnalazioni sbagliate o già trovate.")
     points = (body or ValidateIn()).points
     db.reports.update_one({"_id": r["_id"]}, {"$set": {"status": "CONFIRMED", "manual": True, "points": points, "decided_at": now(),
                                                       "message": f"Convalidata dal TL: il bug c'è. +{points} punti."}})

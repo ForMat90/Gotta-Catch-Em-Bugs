@@ -38,7 +38,7 @@ export async function scoreboardView() {
     root.replaceChildren(
       h("div", { class: "card phase-banner", testid: "phase-banner", "data-phase": sb.phase }, `🏁 ${sb.phase_label}`),
       h("p", { class: "muted", id: "bug-progress", testid: "bug-progress" },
-        `Bug funzionali e visivi diversi già trovati: ${sb.bugs.functional_found} su ${sb.bugs.functional_total} · Bug di carico in gara: ${sb.bugs.load_total} · 🎁 Bug bonus: ${!sb.bugs.hidden_bonus_found ? "ancora nascosto" : sb.bugs.special_found ? "trovati tutti e due!" : "trovato!"}`),
+        `Bug funzionali e visivi diversi già trovati: ${sb.bugs.functional_found} su ${sb.bugs.functional_total} · Bug di carico in gara: ${sb.bugs.load_total} · 🎁 Bug bonus trovati: ${sb.bugs.bonus_found} su ${sb.bugs.bonus_total}${sb.bugs.bonus_found === sb.bugs.bonus_total ? " (tutti!)" : ""}`),
       ...(sb.bugs.hidden_bonus_found && !sb.bugs.special_found ? [h("p", { class: "bonus-bug", id: "second-bonus", testid: "second-bonus" },
         "🎁 Dato che il bug a sorpresa è già stato trovato, ce n'è un altro! Vale sempre ", h("strong", {}, "20 punti"), " alla prima squadra che lo segnala (10 alle altre).")] : []),
       h("div", { class: "grid squads", id: "squad-list", testid: "squad-list" }, ((pl) => sb.squads.map((s, i) => squadCard(s, pl[i])))(places(sb.squads))),
