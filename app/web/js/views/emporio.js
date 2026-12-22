@@ -52,8 +52,9 @@ function abeteGame(run) {
     if (over) return; over = true;
     try {
       const r = await api("/emporio/abete/catch", { method: "POST", body: { run_id: run.run_id } });
-      status.replaceChildren(h("strong", { class: "abete-code", id: "abete-code", testid: "abete-code" }, `🎄 ABETE CATTURATO · ${r.name} · codice ${r.code}`),
-        h("br"), "Segnalalo da «Segnala un bug»: sezione Emporio · Bottega, regola EMP-08, e scrivi questo codice nel campo «Codice».");
+      status.replaceChildren(h("strong", { class: "abete-code" }, `🎄 Preso! Codice ${r.code}`));
+      stop();
+      caughtScreen(r);
     } catch (err) { status.textContent = err.message; }
   };
   const move = (dx, dy) => {
@@ -82,6 +83,38 @@ function abeteGame(run) {
   document.addEventListener("keydown", keys);
   document.body.append(box);
   draw();
+}
+
+// Full screen, like the real bug of the Bugdex: it stays until "Scaccialo", so it can be screenshot.
+function treeBug() {
+  const g = s("g", {},
+    s("ellipse", { cx: 160, cy: 300, rx: 90, ry: 12, fill: "#000", opacity: ".3" }),
+    s("rect", { x: 148, y: 262, width: 24, height: 38, fill: "#78350f" }),
+    s("path", { d: "M160 40 L95 130 L122 130 L80 200 L112 200 L62 268 L258 268 L208 200 L240 200 L198 130 L225 130 Z", fill: "#16a34a", stroke: "#14532d", "stroke-width": 4 }),
+    s("path", { d: "M95 130 Q160 146 225 130 M80 200 Q160 216 240 200 M62 268 Q160 282 258 268", stroke: "#f8fafc", "stroke-width": 8, fill: "none", "stroke-linecap": "round" }),
+    s("path", { d: "M160 14 l8 16 l18 2 l-13 11 l4 18 l-17 -9 l-17 9 l4 -18 l-13 -11 l18 -2 Z", fill: "#facc15" }),
+    s("path", { d: "M140 70 q-14 -30 -36 -36 M180 70 q14 -30 36 -36", stroke: "#14532d", "stroke-width": 5, fill: "none", "stroke-linecap": "round" }),
+    s("circle", { cx: 102, cy: 33, r: 7, fill: "#ef4444" }), s("circle", { cx: 218, cy: 33, r: 7, fill: "#ef4444" }),
+    s("circle", { cx: 138, cy: 160, r: 17, fill: "#fff" }), s("circle", { cx: 182, cy: 160, r: 17, fill: "#fff" }),
+    s("circle", { cx: 142, cy: 164, r: 8, fill: "#0f172a" }), s("circle", { cx: 178, cy: 164, r: 8, fill: "#0f172a" }),
+    s("path", { d: "M138 214 q22 18 44 0", stroke: "#0f172a", "stroke-width": 5, fill: "none", "stroke-linecap": "round" }),
+    ...[[100, 238, "#ef4444"], [220, 236, "#60a5fa"], [120, 112, "#facc15"], [204, 110, "#ef4444"], [230, 180, "#facc15"], [88, 178, "#60a5fa"]].map(([x, y, f]) => s("circle", { cx: x, cy: y, r: 7, fill: f })));
+  return s("svg", { viewBox: "0 0 320 320", width: 320, height: 320, role: "img", "aria-label": "Abete Bug" }, g);
+}
+
+export function caughtScreen(r) {
+  const close = h("button", { type: "button", class: "btn btn-primary", id: "abete-caught-close", testid: "abete-caught-close" }, "Scaccialo");
+  const day = new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "numeric", month: "long", year: "numeric" });
+  const overlay = h("div", { class: "real-bug abete-caught", id: "abete-caught", testid: "abete-caught", role: "alertdialog", "aria-label": "Abete Bug catturato" },
+    h("div", { class: "real-bug-art" }, treeBug()),
+    h("h2", { class: "real-bug-title abete-caught-title" }, "🎄 Hai catturato l'Abete Bug!"),
+    h("p", { class: "abete-caught-who" }, `${r.name} · ${day}`),
+    h("p", { class: "abete-caught-code", id: "abete-code", testid: "abete-code" }, r.code),
+    h("p", { class: "muted" }, "Segnalalo da «Segnala un bug»: sezione Emporio · Bottega, regola EMP-08, con questo codice nel campo «Codice»."),
+    close);
+  close.addEventListener("click", () => overlay.remove());
+  window.addEventListener("hashchange", () => overlay.remove(), { once: true });
+  document.body.append(overlay);
 }
 
 // --- The village: three snowy shops, a tree and your Bugmon looking at them --------------------------------

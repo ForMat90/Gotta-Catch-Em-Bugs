@@ -567,3 +567,8 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 .takeoff-zone.ready { border-color: #fca5a5; color: #fecaca; background: #7f1d1d33; }
 .takeoff-zone.drop { border-color: #a3e635; color: #d9f99d; background: #3f621233; transform: scale(1.01); }
 .ward-free { display: block; margin-top: 2px; }
+.abete-caught .abete-caught-title { color: #86efac; }
+.abete-caught-who { margin: 0; font-size: 1.1rem; color: #e2e8f0; }
+.abete-caught-code { margin: 0; padding: .5rem 1.2rem; border: 2px dashed #facc15; border-radius: 12px; font: 700 clamp(1.4rem, 3.5vw, 2.4rem) var(--mono); color: #facc15; letter-spacing: .08em; }
+.abete-caught p.muted { max-width: 36rem; }
+.abete-caught .real-bug-art svg { width: min(40vw, 42vh); }
