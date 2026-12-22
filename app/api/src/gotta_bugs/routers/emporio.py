@@ -482,10 +482,17 @@ def abete_catch(body: CatchIn, trainer: dict = Depends(current_trainer)) -> dict
     return {"code": code, "name": trainer["name"], "message": "ABETE CATTURATO"}
 
 
+def _same_code(code: str) -> str:
+    """O and 0, I and 1 look alike on screen: they count as the same character."""
+    return "".join(code.split()).upper().replace("O", "0").replace("I", "1")
+
+
 def valid_abete_code(trainer_id, code: str | None) -> bool:
     if not code:
         return False
-    return get_db().abete_runs.find_one({"trainer_id": trainer_id, "code": code.strip().upper()}) is not None
+    typed = _same_code(code)
+    return any(_same_code(r["code"]) == typed
+               for r in get_db().abete_runs.find({"trainer_id": trainer_id, "code": {"$exists": True}}, projection={"code": 1}))
 
 
 @router.get("/lights", include_in_schema=False)

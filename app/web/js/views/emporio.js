@@ -103,14 +103,21 @@ function treeBug() {
 }
 
 export function caughtScreen(r) {
-  const close = h("button", { type: "button", class: "btn btn-primary", id: "abete-caught-close", testid: "abete-caught-close" }, "Scaccialo");
+  const report = h("button", { type: "button", class: "btn abete-report-now", id: "abete-report-now", testid: "abete-report-now" }, "📝 Segnalalo ora");
+  const close = h("button", { type: "button", class: "btn btn-ghost", id: "abete-caught-close", testid: "abete-caught-close" }, "Scaccialo");
+  report.addEventListener("click", () => {
+    try { sessionStorage.setItem("gceb.prefill", JSON.stringify({ section: "EMP", rule: "EMP-08", code: r.code })); } catch { /* fill by hand */ }
+    overlay.remove();
+    window.location.hash = "#/report";
+  });
   const day = new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "numeric", month: "long", year: "numeric" });
   const overlay = h("div", { class: "real-bug abete-caught", id: "abete-caught", testid: "abete-caught", role: "alertdialog", "aria-label": "Abete Bug catturato" },
     h("div", { class: "real-bug-art" }, treeBug()),
     h("h2", { class: "real-bug-title abete-caught-title" }, "🎄 Hai catturato l'Abete Bug!"),
     h("p", { class: "abete-caught-who" }, `${r.name} · ${day}`),
     h("p", { class: "abete-caught-code", id: "abete-code", testid: "abete-code" }, r.code),
-    h("p", { class: "muted" }, "Segnalalo da «Segnala un bug»: sezione Emporio · Bottega, regola EMP-08, con questo codice nel campo «Codice»."),
+    report,
+    h("p", { class: "muted" }, "oppure premi Scaccialo e segnalalo più tardi da «Segnala un bug»: sezione Emporio · Bottega, regola EMP-08, con questo codice nel campo «Codice»."),
     close);
   close.addEventListener("click", () => overlay.remove());
   window.addEventListener("hashchange", () => overlay.remove(), { once: true });

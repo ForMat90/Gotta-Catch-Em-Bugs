@@ -572,3 +572,5 @@ tr.status-wrong td:first-child, tr.status-revoked td:first-child { box-shadow: i
 .abete-caught-code { margin: 0; padding: .5rem 1.2rem; border: 2px dashed #facc15; border-radius: 12px; font: 700 clamp(1.4rem, 3.5vw, 2.4rem) var(--mono); color: #facc15; letter-spacing: .08em; }
 .abete-caught p.muted { max-width: 36rem; }
 .abete-caught .real-bug-art svg { width: min(40vw, 42vh); }
+.abete-report-now { font-size: 1.35rem; padding: .9rem 2.2rem; border-radius: 14px; border: 0; background: #22c55e; color: #052e16; font-weight: 800; box-shadow: 0 0 0 4px #22c55e44, 0 10px 24px #0008; cursor: pointer; }
+.abete-report-now:hover { background: #4ade80; }

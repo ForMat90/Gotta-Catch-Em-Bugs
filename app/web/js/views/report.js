@@ -81,6 +81,15 @@ export async function reportView() {
   const expected = h("textarea", { id: "report-expected", name: "report-expected", testid: "report-expected", class: "input", rows: 2 });
   const actual = h("textarea", { id: "report-actual", name: "report-actual", testid: "report-actual", class: "input", rows: 2 });
   const code = h("input", { id: "report-code", name: "report-code", testid: "report-code", class: "input", maxlength: 40, placeholder: "solo se un bug ti ha dato un codice" });
+  // Coming from a bug that gave a code ("Segnalalo ora"): section, rule and code are filled in.
+  let prefill = null;
+  try { prefill = JSON.parse(sessionStorage.getItem("gceb.prefill") || "null"); sessionStorage.removeItem("gceb.prefill"); } catch { /* nothing to fill */ }
+  if (prefill) {
+    section.value = prefill.section || "";
+    section.dispatchEvent(new Event("change"));
+    rule.value = prefill.rule || "";
+    code.value = prefill.code || "";
+  }
   const testName = input("report-test-name", { placeholder: "es. tests/ui/battle.spec.js › HP mai negativi" });
   const link = input("report-link", { type: "url", placeholder: "https://github.com/.../actions/runs/..." });
   const asSquad = select("report-squad", Object.entries(SQUAD_LABEL));
