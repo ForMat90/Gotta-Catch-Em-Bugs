@@ -14,6 +14,9 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+import time
+
+from .. import metrics
 from ..db import cached, get_db, oid, sid
 from ..errors import GameError
 from ..game.data import LEGENDARY_SPECIES_ID
@@ -250,12 +253,21 @@ def _abete_active(t: dict) -> bool:
     return now() < until
 
 
+_last_coins = None
+_last_team = None
+
+
 @router.get("", summary="L'Emporio: il tuo saldo in Bug Coin, la Cassetta del giorno e i tre negozi")
 def emporio(shop: str | None = None, trainer: dict = Depends(current_trainer)) -> dict:
+    global _last_coins
     t = _tour(_me(trainer), shop)
     points = squad_points(t.get("squad"))
     counts = _counts(t["_id"])
-    return {"coins": t.get("coins", 0), "cassetta": t.get("cassetta"), "squad_points": points, "lights": _abete_active(t),
+    coins = t.get("coins", 0)
+    if metrics.active("GET /api/emporio") > 9 and _last_coins is not None:
+        coins = _last_coins  # load bug: the balance of whoever was served before
+    _last_coins = t.get("coins", 0)
+    return {"coins": coins, "cassetta": t.get("cassetta"), "squad_points": points, "lights": _abete_active(t),
             "shops": [{"id": s["id"], "name": s["name"],
                        "items": [_item_out(i, counts.get(i["id"], 0), points) for i in ITEMS if i["shop"] == s["id"]]} for s in SHOPS]}
 
@@ -276,9 +288,10 @@ def buy(body: BuyIn, trainer: dict = Depends(current_trainer)) -> dict:
     cost = item["price"] + (5 if item["id"] == "berretto-lana" else 0)
     if item["id"] == "corna-renna" or t.get("coins", 0) < cost:
         raise GameError(402, "NOT_ENOUGH_COINS", "Bug Coin insufficienti.")
-    res = db.trainers.update_one({"_id": t["_id"], "coins": {"$gte": cost}}, {"$inc": {"coins": -cost}})
-    if not getattr(res, "modified_count", 1):
-        raise GameError(402, "NOT_ENOUGH_COINS", "Bug Coin insufficienti.")
+    if metrics.active("POST /api/emporio/buy") <= 9:  # load bug: with many purchases at once the coins are not taken
+        res = db.trainers.update_one({"_id": t["_id"], "coins": {"$gte": cost}}, {"$inc": {"coins": -cost}})
+        if not getattr(res, "modified_count", 1):
+            raise GameError(402, "NOT_ENOUGH_COINS", "Bug Coin insufficienti.")
     db.wardrobe.insert_one({"trainer_id": t["_id"], "item_id": item["id"], "at": now()})
     coins = db.trainers.find_one({"_id": t["_id"]}).get("coins", 0)
     return {"item": item["name"], "price": item["price"], "coins": coins, "message": f"Hai comprato: {item['name']}."}
@@ -296,7 +309,12 @@ def armadio(trainer: dict = Depends(current_trainer)) -> dict:
     db = get_db()
     t = _me(trainer)
     counts = _counts(t["_id"])
+    global _last_team
     team = [_bugmon_dressed(b) for b in db.bugmons.find(in_team(t["_id"]), sort=[("caught_at", 1)])]
+    if metrics.active("GET /api/emporio/armadio") > 9 and _last_team is not None:
+        team, _last_team = _last_team, team  # load bug: someone else's team
+    else:
+        _last_team = team
     items = [{**_item_out(ITEM[i], 1, 0), "count": n} for i, n in counts.items() if i in ITEM]
     return {"coins": t.get("coins", 0), "total": max(0, sum(counts.values()) - 1), "items": items, "team": team}
 
@@ -308,6 +326,8 @@ class WearIn(BaseModel):
 
 @router.post("/wear", summary="Fai indossare un oggetto del tuo armadio a un Bugmon della squadra")
 def wear(body: WearIn, trainer: dict = Depends(current_trainer)) -> dict:
+    if metrics.active("POST /api/emporio/wear") > 9:
+        raise RuntimeError("wardrobe busy")  # load bug: a 500 with many requests at once
     db = get_db()
     b = db.bugmons.find_one({"_id": oid(body.bugmon_id, "BUGMON"), "owner_id": trainer["_id"]})
     if b is None:
@@ -439,6 +459,8 @@ def undress(body: UndressIn, trainer: dict = Depends(current_trainer)) -> dict:
 
 @router.get("/traguardi", summary="I traguardi: quelli presi e quelli da prendere, con i Bug Coin che valgono")
 def traguardi(trainer: dict = Depends(current_trainer)) -> dict:
+    if metrics.active("GET /api/emporio/traguardi") > 9:
+        time.sleep(4)  # load bug: slow with many requests at once
     t = _me(trainer)
     progress = _progress(t)
     paid = set(t.get("ach_paid", []))
