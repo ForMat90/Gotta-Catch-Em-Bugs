@@ -590,3 +590,7 @@ details.fold[open] > summary { margin-bottom: 12px; }
 #admin-players-table tr.idle td { color: #f87171; }
 .same-bug { white-space: nowrap; } .same-bug.me { color: var(--accent, #a3e635); font-weight: 700; }
 .same-missing { color: #f87171; margin-top: 2px; } .same-bug .btn { padding: 1px 6px; font-size: .75rem; }
+.squad-tofind { margin: 4px 0 10px; }
+.squad-tofind p { margin: 4px 0 0; }
+.tofind-bar { height: 8px; border-radius: 6px; background: #1e293b; overflow: hidden; }
+.tofind-bar span { display: block; height: 100%; background: var(--accent, #a3e635); }

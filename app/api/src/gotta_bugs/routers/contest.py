@@ -265,8 +265,16 @@ def _scoreboard() -> dict:
     db = get_db()
     s = contest_settings()
     reports = db.reports.find({})
+    claims = list(db.claims.find({}))
+    # Functional bugs a squad has not reported yet: still free (+5) or already found by another squad (still +3 for them).
+    functional = [fp for fp, k in rules._FINGERPRINTS.items() if k == "f"]
+    first_found = {c["_id"] for c in claims if ":" not in c["_id"]}
     squads = []
     for key, name in SQUADS.items():
+        mine_fp = {c["_id"].split(":")[0] for c in claims if c["_id"].endswith(f":{key}")}
+        missing = [fp for fp in functional if fp not in mine_fp]
+        to_find = {"total": len(functional), "found": len(functional) - len(missing), "missing": len(missing),
+                   "free": sum(fp not in first_found for fp in missing), "others": sum(fp in first_found for fp in missing)}
         mine = [r for r in reports if r["squad"] == key]
         p1 = [r for r in mine if r["phase"] == 1]
         p2 = [r for r in mine if r["phase"] == 2]
@@ -279,7 +287,7 @@ def _scoreboard() -> dict:
                        "wrong": sum(r["status"] == "WRONG" for r in p1)},
             "phase2": {"points": phase2_points, "approved": sum(r["status"] == "APPROVED" for r in p2),
                        "pending": sum(r["status"] == "PENDING" for r in p2)},
-            "tl": tl, "bonus": bonus, "total": phase1_points + phase2_points + tl + bonus,
+            "tl": tl, "bonus": bonus, "total": phase1_points + phase2_points + tl + bonus, "to_find": to_find,
         })
     squads.sort(key=lambda x: -x["total"])
     # Public: only squad, section, phase and the day. Never the rule, the title or the time, so nobody can copy a find.
@@ -288,7 +296,7 @@ def _scoreboard() -> dict:
              "phase": r["phase"], "date": day(r), "kind": r["status"]}
             for r in sorted(reports, key=lambda r: r["created_at"], reverse=True)
             if r["status"] in ("CONFIRMED", "APPROVED")][:20]
-    claims = list(db.claims.find({}))  # a list: it is read more than once
+ # a list: it is read more than once
     found = [{"section": rules.public_section(r)[0], "section_name": rules.public_section(r)[1],
               "squad": r["squad"], "squad_name": SQUADS[r["squad"]], "phase": r["phase"],
               "points": r["points"], "status": r["status"], "date": day(r)}
