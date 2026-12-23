@@ -296,3 +296,20 @@ def reset_contest() -> dict:
     db.settings.delete_one({"_id": "contest"})
     return {"status": "reset"}
 
+
+@router.delete("/players/{trainer_id}", summary="Cancella l'utenza di un giocatore che non ha mai segnalato niente")
+def delete_player(trainer_id: str) -> dict:
+    db = get_db()
+    t = db.trainers.find_one({"_id": oid(trainer_id, "TRAINER")})
+    if t is None:
+        raise GameError(404, "TRAINER_NOT_FOUND", "Giocatore non trovato.")
+    if t.get("role") == "admin":
+        raise GameError(409, "IS_ADMIN", "L'utenza admin non si cancella.")
+    if db.reports.find_one({"trainer_id": t["_id"]}):
+        raise GameError(409, "HAS_REPORTS", "Ha delle segnalazioni: prima eliminale, i punti della squadra dipendono da quelle.")
+    db.bugmons.delete_many({"owner_id": t["_id"]})
+    db.wardrobe.delete_many({"trainer_id": t["_id"]})
+    db.abete_runs.delete_many({"trainer_id": t["_id"]})
+    db.trainers.delete_one({"_id": t["_id"]})
+    return {"deleted": trainer_id, "email": t.get("email")}
+
