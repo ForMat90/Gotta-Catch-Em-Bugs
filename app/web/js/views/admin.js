@@ -159,6 +159,20 @@ function allReports(all, decide, remove, players, assign, rules, fix) {
     const text = norm([r.title, r.steps, r.expected, r.actual, r.test_name, `${r.section}:${r.rule}`, r.section_name, r.trainer_name, r.trainer_email, SQUAD_LABEL[r.squad], STATUS_LABEL[r.status]].join(" "));
     return words.every((w) => text.includes(w));
   };
+  // Everyone who reported the same section and rule in Phase 1, in the order they sent it: who was first, who came after, who got 0.
+  const same = {};
+  all.filter((r) => r.phase === 1 && r.rule !== "TL").sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
+    .forEach((r) => { (same[`${r.section}:${r.rule}`] ||= []).push(r); });
+  const shotIcon = (x) => { const b = screenshotButton(x); if (b) { b.textContent = "📷"; b.title = `Screenshot di ${x.trainer_name || "—"}`; } return b; };
+  const sameCell = (r) => {
+    if (r.phase !== 1 || r.rule === "TL") return "—";
+    const list = same[`${r.section}:${r.rule}`] || [];
+    const missing = squads.filter((k) => !list.some((x) => x.squad === k));
+    return [...list.map((x, i) => h("div", { class: `small same-bug${x.id === r.id ? " me" : ""}` },
+      `${i + 1}° ${SQUAD_LABEL[x.squad] || x.squad} · ${x.trainer_name || "—"} `,
+      h("span", { class: "muted" }, `${(x.points || 0) > 0 ? "+" : ""}${x.points || 0} `), shotIcon(x))),
+      h("div", { class: "small same-missing" }, missing.length ? `Non ancora: ${missing.map((k) => SQUAD_LABEL[k]).join(", ")}` : "Segnalato da tutte le squadre")];
+  };
   const body = h("tbody", {});
   const fill = () => { const rows = all.filter((r) => (!filter.value || r.squad === filter.value) && (!statusFilter.value || r.status === statusFilter.value)
       && (!phaseFilter.value || String(r.phase) === phaseFilter.value) && (!sectionFilter.value || r.section === sectionFilter.value) && matches(r));
@@ -170,6 +184,7 @@ function allReports(all, decide, remove, players, assign, rules, fix) {
         ? h("div", { class: "muted small pre report-desc" }, [r.steps, r.expected && `Atteso: ${r.expected}`, r.actual && `Ottenuto: ${r.actual}`, r.test_name && `Test: ${r.test_name}`].filter(Boolean).join("\n")) : null),
     h("td", {}, r.manual ? "confermato dal TL" : STATUS_LABEL[r.status] || r.status, r.late ? " (dopo un'altra squadra)" : ""),
     h("td", {}, r.status === "PENDING" ? `(+${r.value})` : `${(r.points || 0) > 0 ? "+" : ""}${r.points || 0}`),
+    h("td", { testid: "admin-report-same" }, sameCell(r)),
     h("td", {}, r.status === "CONFIRMED" ? h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", testid: "admin-report-revoke", onclick: decide(r.id, "revoke") }, "Annulla") : "",
       ["WRONG", "CONFIRMED", "DUPLICATE"].includes(r.status) && r.phase === 1 && r.rule !== "TL" ? fixRule(r, rules, fix) : "",
       r.status === "WRONG" ? h("button", { type: "button", class: "btn btn-ghost", testid: "admin-report-validate", title: "Il bug c'è davvero: diventa confermato dal TL, +5 al posto di −2", onclick: decide(r.id, "validate") }, "Convalida") : "",
@@ -183,7 +198,7 @@ function allReports(all, decide, remove, players, assign, rules, fix) {
     h("div", { class: "grid grid-3 report-filters" }, h("label", { class: "field" }, "Squadra", filter), h("label", { class: "field" }, "Esito", statusFilter),
       h("label", { class: "field" }, "Fase", phaseFilter), h("label", { class: "field" }, "Sezione", sectionFilter), h("label", { class: "field" }, "Cerca", search)), count,
     h("div", { class: "table-scroll" }, h("table", { class: "table" },
-      h("thead", {}, h("tr", {}, ["Quando", "Fase", "Squadra", "Chi", "Regola", "Titolo", "Esito", "Punti", ""].map((t) => h("th", {}, t)))), body)));
+      h("thead", {}, h("tr", {}, ["Quando", "Fase", "Squadra", "Chi", "Regola", "Titolo", "Esito", "Punti", "Stesso bug", ""].map((t) => h("th", {}, t)))), body)));
 }
 
 function catalog(bugs, kindLabel) {
