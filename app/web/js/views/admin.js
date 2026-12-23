@@ -6,12 +6,26 @@ const STATUS_LABEL = { CONFIRMED: "confermato", DUPLICATE: "già segnalato", WRO
   PENDING: "in attesa", APPROVED: "approvato", REJECTED: "respinto", OTHER_CATEGORY: "altra categoria", OTHER_SQUAD: "di un'altra squadra" };
 
 // Phase 2: every test name each squad sent, by squad, with who sent it (only the admin sees that).
+// Every section can be folded; open/closed and the filters survive the redraw that follows each action.
+const ui = (() => { try { return JSON.parse(localStorage.getItem("gceb.admin.ui") || "{}"); } catch { return {}; } })();
+const keep = () => { try { localStorage.setItem("gceb.admin.ui", JSON.stringify(ui)); } catch { /* not kept */ } };
+function fold(id, title, open, ...children) {
+  const isOpen = ui[`open:${id}`] ?? open;
+  const box = h("details", { class: "card fold", id, testid: id, open: isOpen }, h("summary", {}, h("h2", {}, title)), ...children);
+  box.addEventListener("toggle", () => { ui[`open:${id}`] = box.open; keep(); });
+  return box;
+}
+function remembered(el, key) {
+  if (ui[key] !== undefined) el.value = ui[key];
+  el.addEventListener(el.tagName === "INPUT" ? "input" : "change", () => { ui[key] = el.value; keep(); });
+  return el;
+}
+
 function automationReview(all, decide) {
   const p2 = all.filter((r) => r.phase === 2);
   const pending = p2.filter((r) => r.status === "PENDING").length;
   const squads = ["robot", "playwright", "performance"];
-  return h("section", { class: "card", id: "admin-automation", testid: "admin-automation" },
-    h("h2", {}, `Automazione · Fase 2 (${pending} da verificare)`),
+  return fold("admin-automation", `Automazione · Fase 2 (${pending} da verificare)`, pending > 0,
     h("p", { class: "muted small" }, "Per ogni squadra, i test indicati per ogni bug. Apri la repo della squadra, controlla che il test esista, giri nella pipeline e fallisca proprio per quel bug, poi Approva (i punti arrivano da soli) o Respingi (la squadra può correggere e rimandare)."),
     squads.map((k) => {
       const mine = p2.filter((r) => r.squad === k);
@@ -62,11 +76,10 @@ function manualBug(sections, call, players) {
   squad.addEventListener("change", fillWho); fillWho();
   const send = h("button", { type: "button", class: "btn btn-primary", id: "manual-send", testid: "manual-send" }, "Conferma e assegna i punti");
   send.addEventListener("click", () => call("/admin/reports/manual", { squad: squad.value, section: section.value, title: title.value, points: Number(points.value), trainer_id: who.value || null }, "Bug confermato a mano.")());
-  return h("section", { class: "card form form-wide", id: "admin-manual", testid: "admin-manual" },
-    h("h2", {}, "Bug fuori catalogo"),
+  return fold("admin-manual", "Bug fuori catalogo", false, h("div", { class: "form form-wide" },
     h("p", { class: "muted small" }, "Per un bug vero che non è tra quelli piantati, o per rimettere una segnalazione eliminata per errore: scegli squadra e sezione, scrivi il bug e i punti. Compare tra le segnalazioni come confermato dal TL e si può annullare o eliminare come le altre."),
     h("div", { class: "grid grid-3" }, h("label", { class: "field" }, "Squadra", squad), h("label", { class: "field" }, "Sezione", section), h("label", { class: "field" }, "Punti", points)),
-    h("label", { class: "field" }, "Chi l'ha trovato", who), h("label", { class: "field" }, "Il bug", title), send);
+    h("label", { class: "field" }, "Chi l'ha trovato", who), h("label", { class: "field" }, "Il bug", title), send));
 }
 
 // Copies of the game data: one automatic copy a day at 13:00 (only the latest is kept) and up to 5 manual ones.
@@ -93,8 +106,7 @@ function backups(list, call, draw) {
     if (res.ok) draw();
   });
   const sum = (c) => `${c.trainers || 0} allenatori · ${c.bugmons || 0} Bugmon · ${c.reports || 0} segnalazioni`;
-  return h("section", { class: "card", id: "admin-backups", testid: "admin-backups" },
-    h("h2", {}, "Copie di backup"),
+  return fold("admin-backups", "Copie di backup", false,
     h("p", { class: "muted small" }, "Automatica: una al giorno alle 13, sostituisce quella del giorno prima (ne resta sempre una sola). Manuali: quelle che fai tu, al massimo 5: la sesta prende il posto della più vecchia. Le due non si toccano mai."),
     h("p", { class: "muted small" }, "Le copie sono leggere: giocatori e password, Bugmon (squadra e Centro), segnalazioni, punti e bug trovati, fase della gara, punti del TL e bonus, sfide e vincitori del leggendario. Gli screenshot si salvano una volta sola in un archivio (se ci sono già non si risalvano) e il ripristino li rimette. Restano fuori incontri e battaglie, che sono usa e getta. Ripristina rimette tutto com'era al momento della copia: quello che è successo dopo si perde."),
     h("div", { class: "actions" }, h("button", { type: "button", class: "btn btn-primary", id: "backup-now", testid: "backup-now", onclick: call("/admin/backups", undefined, "Copia fatta.") }, "Fai una copia adesso")),
@@ -130,49 +142,122 @@ function allReports(all, decide, remove, players, assign, rules, fix) {
     return { total: mine.length, first: p1.filter((r) => r.status === "CONFIRMED" && !r.late).length, late: p1.filter((r) => r.status === "CONFIRMED" && r.late).length,
       dup: mine.filter((r) => r.status === "DUPLICATE").length, wrong: mine.filter((r) => r.status === "WRONG" || r.status === "REVOKED").length };
   };
-  const filter = h("select", { class: "input", id: "admin-reports-squad", testid: "admin-reports-squad" },
-    h("option", { value: "" }, "Tutte le squadre"), squads.map((k) => h("option", { value: k }, SQUAD_LABEL[k])));
-  const search = h("input", { class: "input", id: "admin-reports-search", testid: "admin-reports-search", type: "search",
-    placeholder: "Cerca: titolo, regola, nome, email, sezione…" });
-  const statusFilter = h("select", { class: "input", id: "admin-reports-status", testid: "admin-reports-status" },
-    h("option", { value: "" }, "Tutti gli esiti"), [...new Set(all.map((r) => r.status))].map((s) => h("option", { value: s }, STATUS_LABEL[s] || s)));
+  const filter = remembered(h("select", { class: "input", id: "admin-reports-squad", testid: "admin-reports-squad" },
+    h("option", { value: "" }, "Tutte le squadre"), squads.map((k) => h("option", { value: k }, SQUAD_LABEL[k]))), "reports:squad");
+  const search = remembered(h("input", { class: "input", id: "admin-reports-search", testid: "admin-reports-search", type: "search",
+    placeholder: "Cerca: titolo, descrizione, regola, nome, email…" }), "reports:search");
+  const statusFilter = remembered(h("select", { class: "input", id: "admin-reports-status", testid: "admin-reports-status" },
+    h("option", { value: "" }, "Tutti gli esiti"), [...new Set(all.map((r) => r.status))].map((s) => h("option", { value: s }, STATUS_LABEL[s] || s))), "reports:status");
+  const phaseFilter = remembered(h("select", { class: "input", id: "admin-reports-phase", testid: "admin-reports-phase" },
+    h("option", { value: "" }, "Tutte le fasi"), h("option", { value: "1" }, "Fase 1"), h("option", { value: "2" }, "Fase 2")), "reports:phase");
+  const sectionFilter = remembered(h("select", { class: "input", id: "admin-reports-section", testid: "admin-reports-section" },
+    h("option", { value: "" }, "Tutte le sezioni"), rules.sections.map((x) => h("option", { value: x.id }, x.name))), "reports:section");
   const count = h("span", { class: "muted small", testid: "admin-reports-count" });
   const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const matches = (r) => {
     const words = norm(search.value).split(/\s+/).filter(Boolean);
-    const text = norm([r.title, r.test_name, `${r.section}:${r.rule}`, r.section_name, r.trainer_name, r.trainer_email, SQUAD_LABEL[r.squad], STATUS_LABEL[r.status]].join(" "));
+    const text = norm([r.title, r.steps, r.expected, r.actual, r.test_name, `${r.section}:${r.rule}`, r.section_name, r.trainer_name, r.trainer_email, SQUAD_LABEL[r.squad], STATUS_LABEL[r.status]].join(" "));
     return words.every((w) => text.includes(w));
   };
   const body = h("tbody", {});
-  const fill = () => { const rows = all.filter((r) => (!filter.value || r.squad === filter.value) && (!statusFilter.value || r.status === statusFilter.value) && matches(r));
+  const fill = () => { const rows = all.filter((r) => (!filter.value || r.squad === filter.value) && (!statusFilter.value || r.status === statusFilter.value)
+      && (!phaseFilter.value || String(r.phase) === phaseFilter.value) && (!sectionFilter.value || r.section === sectionFilter.value) && matches(r));
     count.textContent = `${rows.length} di ${all.length}`;
     body.replaceChildren(...rows.map((r) => h("tr", { testid: "admin-report-row", "data-status": r.status },
     h("td", {}, fmtTime(r.created_at)), h("td", {}, `F${r.phase}`), h("td", {}, SQUAD_LABEL[r.squad] || r.squad), h("td", {}, whoCell(r, players, assign)),
-    h("td", {}, h("code", {}, `${r.section}:${r.rule}`)), h("td", {}, r.title || "—", " ", screenshotButton(r)),
+    h("td", {}, h("code", {}, `${r.section}:${r.rule}`)), h("td", {}, h("strong", {}, r.title || "—"), " ", screenshotButton(r),
+      [r.steps, r.expected && `Atteso: ${r.expected}`, r.actual && `Ottenuto: ${r.actual}`, r.test_name && `Test: ${r.test_name}`].some(Boolean)
+        ? h("div", { class: "muted small pre report-desc" }, [r.steps, r.expected && `Atteso: ${r.expected}`, r.actual && `Ottenuto: ${r.actual}`, r.test_name && `Test: ${r.test_name}`].filter(Boolean).join("\n")) : null),
     h("td", {}, r.manual ? "confermato dal TL" : STATUS_LABEL[r.status] || r.status, r.late ? " (dopo un'altra squadra)" : ""),
     h("td", {}, r.status === "PENDING" ? `(+${r.value})` : `${(r.points || 0) > 0 ? "+" : ""}${r.points || 0}`),
     h("td", {}, r.status === "CONFIRMED" ? h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", testid: "admin-report-revoke", onclick: decide(r.id, "revoke") }, "Annulla") : "",
       ["WRONG", "CONFIRMED", "DUPLICATE"].includes(r.status) && r.phase === 1 && r.rule !== "TL" ? fixRule(r, rules, fix) : "",
       r.status === "WRONG" ? h("button", { type: "button", class: "btn btn-ghost", testid: "admin-report-validate", title: "Il bug c'è davvero: diventa confermato dal TL, +5 al posto di −2", onclick: decide(r.id, "validate") }, "Convalida") : "",
       " ", removeButton(r, remove))))); };
-  filter.addEventListener("change", fill); statusFilter.addEventListener("change", fill); search.addEventListener("input", fill); fill();
-  return h("section", { class: "card", id: "admin-all-reports", testid: "admin-all-reports" },
-    h("h2", {}, `Tutte le segnalazioni (${all.length})`),
+  [filter, statusFilter, phaseFilter, sectionFilter].forEach((x) => x.addEventListener("change", fill)); search.addEventListener("input", fill); fill();
+  return fold("admin-all-reports", `Segnalazioni (${all.length})`, true,
     h("p", { class: "muted small" }, "Ogni segnalazione di ogni squadra, anche quelle che non hanno preso punti. Se una segnalazione confermata non descrive davvero il bug, premi Annulla: la squadra prende −2 al posto dei punti. Se il bug c'è ma hanno scelto sezione o regola sbagliate, premi Correggi regola e scegli quelle giuste: prende i punti normali (+5 se primi, +3 se dopo un'altra squadra, 0 se l'avevano già segnalato). Se una segnalazione data per sbagliata è giusta ma il bug non è tra quelli piantati, premi Convalida: diventa confermata dal TL, +5 al posto di −2. Se è stata inviata per errore (una prova, un doppio invio), premi Elimina: sparisce con i suoi punti, come se non fosse mai stata inviata."),
     h("table", { class: "table", id: "admin-squad-summary", testid: "admin-squad-summary" },
       h("thead", {}, h("tr", {}, ["Squadra", "Segnalazioni", "Primi (+5)", "Dopo altri (+3)", "Già segnalati (0)", "Sbagliati o annullati (−2)"].map((t) => h("th", {}, t)))),
       h("tbody", {}, squads.map((k) => { const s = sum(k); return h("tr", {}, h("td", {}, h("strong", {}, SQUAD_LABEL[k])), h("td", {}, s.total), h("td", {}, s.first), h("td", {}, s.late), h("td", {}, s.dup), h("td", {}, s.wrong)); }))),
     h("div", { class: "grid grid-3 report-filters" }, h("label", { class: "field" }, "Squadra", filter), h("label", { class: "field" }, "Esito", statusFilter),
-      h("label", { class: "field" }, "Cerca", search)), count,
+      h("label", { class: "field" }, "Fase", phaseFilter), h("label", { class: "field" }, "Sezione", sectionFilter), h("label", { class: "field" }, "Cerca", search)), count,
     h("div", { class: "table-scroll" }, h("table", { class: "table" },
       h("thead", {}, h("tr", {}, ["Quando", "Fase", "Squadra", "Chi", "Regola", "Titolo", "Esito", "Punti", ""].map((t) => h("th", {}, t)))), body)));
+}
+
+function catalog(bugs, kindLabel) {
+  const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const search = remembered(h("input", { class: "input", id: "catalog-search", testid: "catalog-search", type: "search", placeholder: "Cerca: descrizione, regola, titolo…" }), "catalog:search");
+  const state = remembered(h("select", { class: "input", id: "catalog-state", testid: "catalog-state" },
+    h("option", { value: "" }, "Trovati e no"), h("option", { value: "found" }, "Solo trovati"), h("option", { value: "free" }, "Solo da trovare")), "catalog:state");
+  const kind = remembered(h("select", { class: "input", id: "catalog-kind", testid: "catalog-kind" },
+    h("option", { value: "" }, "Tutti i tipi"), Object.entries(kindLabel).map(([k, v]) => h("option", { value: k }, v))), "catalog:kind");
+  const squad = remembered(h("select", { class: "input", id: "catalog-squad", testid: "catalog-squad" },
+    h("option", { value: "" }, "Trovato da chiunque"), ["robot", "playwright", "performance"].map((k) => h("option", { value: k }, SQUAD_LABEL[k]))), "catalog:squad");
+  const count = h("span", { class: "muted small", testid: "catalog-count" });
+  const body = h("tbody", {});
+  const fill = () => {
+    const words = norm(search.value).split(/\s+/).filter(Boolean);
+    const rows = bugs.filter((b) => (!state.value || (state.value === "found") === !!b.found_by) && (!kind.value || b.kind === kind.value)
+      && (!squad.value || (b.found_by && b.found_by.squad === squad.value) || (b.also_by || []).some((a) => a.squad === squad.value))
+      && words.every((w) => norm([b.description, `${b.section} ${b.rule}`, b.found_by && b.found_by.title, b.found_by && b.found_by.squad_name].join(" ")).includes(w)));
+    count.textContent = `${rows.length} di ${bugs.length}`;
+    body.replaceChildren(...rows.map((b) => h("tr", { testid: "catalog-row", "data-found": String(!!b.found_by), class: b.found_by ? "found" : "" },
+      h("td", {}, b.number), h("td", {}, h("code", {}, `${b.section} · ${b.rule}`)), h("td", {}, kindLabel[b.kind]),
+      h("td", {}, b.description),
+      h("td", {}, b.found_by ? [h("strong", {}, b.found_by.squad_name), h("div", { class: "muted small" }, `"${b.found_by.title}"`)] : "—"),
+      h("td", {}, (b.also_by || []).length ? (b.also_by).map((a) => h("div", { class: "small" }, `${a.squad_name} · ${a.trainer_name || ""} `,
+        h("span", { class: "muted" }, `${fmtTime(a.at)} · ${STATUS_LABEL[a.status] || a.status} (${a.points > 0 ? "+" : ""}${a.points})`))) : "—"),
+      h("td", {}, b.approved_for.join(", ") || "—"))));
+  };
+  [state, kind, squad].forEach((x) => x.addEventListener("change", fill)); search.addEventListener("input", fill); fill();
+  return fold("admin-catalog", `Catalogo dei bug (${bugs.filter((b) => b.found_by).length} trovati in Fase 1)`, false,
+    h("p", { class: "muted small" }, "Solo per te: la descrizione ufficiale di ogni bug accanto alla segnalazione della squadra che l'ha preso, per controllare che corrispondano."),
+    h("div", { class: "grid grid-3 report-filters" }, h("label", { class: "field" }, "Stato", state), h("label", { class: "field" }, "Tipo", kind),
+      h("label", { class: "field" }, "Squadra", squad), h("label", { class: "field" }, "Cerca", search)), count,
+    h("div", { class: "table-scroll" }, h("table", { class: "table", id: "admin-bug-catalog", testid: "admin-bug-catalog" },
+      h("thead", {}, h("tr", {}, ["#", "Sezione · Regola", "Tipo", "Il bug", "Trovato da (Fase 1)", "Segnalato anche da", "Prove approvate (Fase 2)"].map((t) => h("th", {}, t)))), body)));
+}
+
+// Who played: one row per player of the three squads, also those who never reported anything.
+function playersReport(players, all) {
+  const squad = remembered(h("select", { class: "input", id: "players-squad", testid: "players-squad" },
+    h("option", { value: "" }, "Tutte le squadre"), ["robot", "playwright", "performance"].map((k) => h("option", { value: k }, SQUAD_LABEL[k]))), "players:squad");
+  const search = remembered(h("input", { class: "input", id: "players-search", testid: "players-search", type: "search", placeholder: "Cerca: nome o email…" }), "players:search");
+  const norm = (t) => String(t || "").toLowerCase();
+  const stats = players.map((p) => {
+    const mine = all.filter((r) => r.trainer_id === p.id), p1 = mine.filter((r) => r.phase === 1);
+    const found = p1.filter((r) => r.status === "CONFIRMED");
+    const last = mine.reduce((a, r) => (!a || r.created_at > a ? r.created_at : a), null);
+    return { ...p, sent: mine.length, found: found.length, first: found.filter((r) => !r.late).length, dup: mine.filter((r) => r.status === "DUPLICATE").length,
+      wrong: mine.filter((r) => r.status === "WRONG" || r.status === "REVOKED").length, approved: mine.filter((r) => r.phase === 2 && r.status === "APPROVED").length,
+      points: mine.reduce((a, r) => a + (r.points || 0), 0), last };
+  }).sort((a, b) => b.found - a.found || b.points - a.points || String(a.name).localeCompare(String(b.name)));
+  const count = h("span", { class: "muted small", testid: "players-count" });
+  const body = h("tbody", {});
+  const fill = () => {
+    const words = norm(search.value).split(/\s+/).filter(Boolean);
+    const rows = stats.filter((x) => (!squad.value || x.squad === squad.value) && words.every((w) => norm(`${x.name} ${x.email}`).includes(w)));
+    const idle = rows.filter((x) => !x.sent).length;
+    count.textContent = `${rows.length} giocatori · ${idle} senza nessuna segnalazione`;
+    body.replaceChildren(...rows.map((x) => h("tr", { testid: "players-row", class: x.sent ? "" : "idle" },
+      h("td", {}, h("strong", {}, x.name || "—"), h("div", { class: "who-email" }, x.email)), h("td", {}, SQUAD_LABEL[x.squad] || x.squad),
+      h("td", {}, h("strong", {}, x.found)), h("td", {}, x.first), h("td", {}, x.sent), h("td", {}, x.dup), h("td", {}, x.wrong), h("td", {}, x.approved),
+      h("td", {}, `${x.points > 0 ? "+" : ""}${x.points}`), h("td", {}, x.last ? fmtTime(x.last) : "nessuna segnalazione"))));
+  };
+  squad.addEventListener("change", fill); search.addEventListener("input", fill); fill();
+  return fold("admin-players", "Giocatori", false,
+    h("p", { class: "muted small" }, "Chi ha giocato e quanto: per ogni persona i bug trovati in Fase 1 (confermati, primi o dopo un'altra squadra), le segnalazioni inviate e come sono andate, le prove approvate in Fase 2 e i punti portati alla squadra. In tempo reale, come il resto della pagina."),
+    h("div", { class: "grid grid-3 report-filters" }, h("label", { class: "field" }, "Squadra", squad), h("label", { class: "field" }, "Cerca", search)), count,
+    h("div", { class: "table-scroll" }, h("table", { class: "table", id: "admin-players-table", testid: "admin-players-table" },
+      h("thead", {}, h("tr", {}, ["Giocatore", "Squadra", "Bug trovati", "Di cui primi", "Segnalazioni", "Già segnalati", "Sbagliati o annullati", "Prove Fase 2", "Punti portati", "Ultima segnalazione"].map((t) => h("th", {}, t)))), body)));
 }
 
 export async function adminView() {
   const root = h("div", { id: "admin-root" });
   const draw = async () => {
-    const [cfg, pending, confirmed, legendary] = await Promise.all([api("/admin/contest"), api("/admin/reports", { query: { status: "PENDING" } }),
-      api("/admin/reports", { query: { status: "CONFIRMED" } }), api("/legendary")]);
+    const [cfg, legendary] = await Promise.all([api("/admin/contest"), api("/legendary")]);
     const bugs = await api("/admin/bugs");
     const all = await api("/admin/reports");
     const [players, rules, backupList] = await Promise.all([api("/admin/players"), api("/rules"), api("/admin/backups")]);
@@ -232,37 +317,23 @@ export async function adminView() {
         h("button", { type: "button", class: "btn btn-danger", onclick: call(path, undefined, msg) }, "Sì"));
       return h("span", {}, h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", onclick: () => { confirm.hidden = false; } }, label), confirm);
     };
-    root.replaceChildren(
-      h("section", { class: "card form form-wide" }, h("h2", {}, "Gara"),
+    const go = (id) => () => { const el = document.getElementById(id); if (el) { if (el.tagName === "DETAILS") el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); } };
+    const index = h("nav", { class: "admin-index", testid: "admin-index" }, [["admin-all-reports", "Segnalazioni"], ["admin-players", "Giocatori"], ["admin-catalog", "Catalogo"], ["admin-manual", "Fuori catalogo"],
+      ["admin-automation", "Fase 2"], ["admin-contest", "Gara"], ["admin-legendary", "Heisenbug"], ["admin-backups", "Backup"], ["admin-reset", "Reset"]]
+      .map(([id, label]) => h("button", { type: "button", class: "btn btn-ghost", onclick: go(id) }, label)));
+    root.replaceChildren(index,
+      allReports(all, decide, remove, players, assign, rules, fix),
+      playersReport(players, all),
+      catalog(bugs, kindLabel),
+      manualBug(rules.sections, call, players),
+      fold("admin-contest", "Gara", false, h("div", { class: "form form-wide" },
         h("label", { class: "field" }, "Fase", phase),
         h("div", { class: "grid grid-3" }, tlInputs), tlLeft,
         h("div", { class: "grid grid-3" }, bonusInputs),
         h("p", { class: "muted small" }, `Bonus della presentazione finale: da 0 a ${cfg.bonus_max} punti per squadra, in base a come va la presentazione (chiara, ben fatta, convincente).`),
-        h("button", { type: "button", class: "btn btn-primary", id: "admin-save", onclick: save }, "Salva")),
+        h("button", { type: "button", class: "btn btn-primary", id: "admin-save", onclick: save }, "Salva"))),
       automationReview(all, decide),
-      h("section", { class: "card" }, h("h2", {}, `Bug confermati in Fase 1 (${confirmed.length})`),
-        h("p", { class: "muted small" }, "Il sito conferma in automatico sezione e regola. Leggi la descrizione: se non corrisponde al bug, annulla la segnalazione (-2 punti alla squadra e il bug torna libero per gli altri)."),
-        confirmed.length ? h("table", { class: "table", id: "admin-confirmed", testid: "admin-confirmed" }, h("tbody", {}, confirmed.map((r) => h("tr", {},
-          h("td", {}, fmtTime(r.created_at)), h("td", {}, SQUAD_LABEL[r.squad]), h("td", {}, `${r.section}:${r.rule}`),
-          h("td", {}, h("strong", {}, r.title), " ", screenshotButton(r), h("div", { class: "muted small pre" }, [r.steps, r.expected && `Atteso: ${r.expected}`, r.actual && `Ottenuto: ${r.actual}`].filter(Boolean).join("\n"))),
-          h("td", {}, `+${r.points}`, r.late ? h("div", { class: "muted small" }, "già trovato da altri") : null),
-          h("td", {}, h("button", { type: "button", class: "btn btn-ghost btn-danger-outline", onclick: decide(r.id, "revoke") }, "Annulla"),
-            r.rule === "TL" ? "" : fixRule(r, rules, fix))))))
-          : h("p", { class: "muted" }, "Nessun bug confermato.")),
-      manualBug(rules.sections, call, players),
-      allReports(all, decide, remove, players, assign, rules, fix),
-      h("section", { class: "card" }, h("h2", {}, `Catalogo dei bug (${bugs.filter((b) => b.found_by).length} trovati in Fase 1)`),
-        h("p", { class: "muted small" }, "Solo per te: la descrizione ufficiale di ogni bug accanto alla segnalazione della squadra che l'ha preso, per controllare che corrispondano."),
-        h("table", { class: "table", id: "admin-bug-catalog", testid: "admin-bug-catalog" },
-          h("thead", {}, h("tr", {}, ["#", "Sezione · Regola", "Tipo", "Il bug", "Trovato da (Fase 1)", "Segnalato anche da", "Prove approvate (Fase 2)"].map((t) => h("th", {}, t)))),
-          h("tbody", {}, bugs.map((b) => h("tr", { testid: "catalog-row", "data-found": String(!!b.found_by), class: b.found_by ? "found" : "" },
-            h("td", {}, b.number), h("td", {}, h("code", {}, `${b.section} · ${b.rule}`)), h("td", {}, kindLabel[b.kind]),
-            h("td", {}, b.description),
-            h("td", {}, b.found_by ? [h("strong", {}, b.found_by.squad_name), h("div", { class: "muted small" }, `"${b.found_by.title}"`)] : "—"),
-            h("td", {}, (b.also_by || []).length ? (b.also_by).map((a) => h("div", { class: "small" }, `${a.squad_name} · ${a.trainer_name || ""} `,
-              h("span", { class: "muted" }, `${fmtTime(a.at)} · ${STATUS_LABEL[a.status] || a.status} (${a.points > 0 ? "+" : ""}${a.points})`))) : "—"),
-            h("td", {}, b.approved_for.join(", ") || "—")))))),
-      h("section", { class: "card" }, h("h2", {}, "Caccia all'Heisenbug"),
+      fold("admin-legendary", "Caccia all'Heisenbug", false,
         h("p", {}, `Modalità: ${legendary.mode} · ${legendary.open ? "APERTO" : "chiuso"} · evento ${legendary.event_id} · vincitori: ${legendary.winners.join(", ") || "nessuno"}`),
         h("div", { class: "actions" },
           h("button", { type: "button", class: "btn btn-primary", onclick: call("/admin/legendary/mode", { mode: "open" }, "Evento aperto.") }, "Apri ora"),
@@ -270,7 +341,7 @@ export async function adminView() {
           h("button", { type: "button", class: "btn btn-ghost", onclick: call("/admin/legendary/mode", { mode: "auto" }, "Evento in automatico.") }, "Automatico (orario)"),
           danger("Azzera vincitori", "/admin/legendary/reset", "Vincitori azzerati."))),
       backups(backupList, call, draw),
-      h("section", { class: "card" }, h("h2", {}, "Reset"),
+      fold("admin-reset", "Reset", false,
         h("div", { class: "actions" }, danger("Cancella giocatori e partite", "/admin/reset-game", "Gioco azzerato."),
           danger("Azzera la gara (cancella segnalazioni e punteggi)", "/admin/reset-contest", "Gara azzerata."))));
   };
