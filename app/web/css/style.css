@@ -594,3 +594,9 @@ details.fold[open] > summary { margin-bottom: 12px; }
 .squad-tofind p { margin: 4px 0 0; }
 .tofind-bar { height: 8px; border-radius: 6px; background: #1e293b; overflow: hidden; }
 .tofind-bar span { display: block; height: 100%; background: var(--accent, #a3e635); }
+/* a squad that reported every functional bug */
+.squad-card { position: relative; }
+.squad-card.all-found { border-color: #facc15; box-shadow: 0 0 0 2px #facc1555, 0 0 30px #facc1544; }
+.squad-card .fireworks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; border-radius: inherit; }
+.all-found-banner { position: relative; margin: 0 0 6px; padding: 6px 10px; border-radius: 10px; background: #facc1522; border: 1px solid #facc15; color: #fde68a; font-weight: 800; text-align: center; animation: all-found-pop 1.6s ease-in-out infinite; }
+@keyframes all-found-pop { 50% { transform: scale(1.04); } }

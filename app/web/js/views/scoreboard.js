@@ -14,15 +14,57 @@ function trophy(place) {
   return el;
 }
 
+// Fireworks over the card of a squad that reported every functional bug. One canvas per squad, kept across the
+// redraws every 3 seconds, so the show goes on instead of starting again.
+const shows = {};
+function fireworks(id) {
+  if (shows[id]) return shows[id];
+  const canvas = h("canvas", { class: "fireworks", testid: "fireworks", "aria-hidden": "true" });
+  shows[id] = canvas;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return canvas;
+  const ctx = canvas.getContext("2d");
+  const colors = ["#facc15", "#f472b6", "#60a5fa", "#a3e635", "#fb923c", "#ffffff"];
+  let sparks = [], last = 0, away = 0;
+  const burst = (w, hgt) => {
+    const x = w * (0.15 + Math.random() * 0.7), y = hgt * (0.12 + Math.random() * 0.4), c = colors[Math.floor(Math.random() * colors.length)];
+    for (let i = 0; i < 70; i++) {
+      const a = (Math.PI * 2 * i) / 70, v = 1.6 + Math.random() * 3.2;
+      sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, c });
+    }
+  };
+  const frame = (t) => {
+    if (!canvas.isConnected) { if ((away += 1) > 300) { delete shows[id]; return; } requestAnimationFrame(frame); return; }
+    away = 0;
+    const w = canvas.clientWidth, hgt = canvas.clientHeight;
+    if (canvas.width !== w || canvas.height !== hgt) { canvas.width = w; canvas.height = hgt; }
+    if (!document.hidden && t - last > 650) { burst(w, hgt); if (Math.random() < 0.4) burst(w, hgt); last = t; }
+    ctx.clearRect(0, 0, w, hgt);
+    ctx.globalCompositeOperation = "lighter";
+    sparks = sparks.filter((p) => p.life > 0);
+    for (const p of sparks) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.04; p.vx *= 0.98; p.vy *= 0.99; p.life -= 0.011;
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.c;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 2.8 * p.life + 0.8, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  return canvas;
+}
+
 function squadCard(s, place) {
   return h("div", { class: "squad-slot" }, trophy(place),
-    h("article", { class: `card squad-card squad-${s.id} rank-${place || 0}`, id: `squad-${s.id}`, testid: `squad-${s.id}`, "data-total": s.total, "data-place": place || 0 },
+    h("article", { class: `card squad-card squad-${s.id} rank-${place || 0}${s.to_find && !s.to_find.missing ? " all-found" : ""}`, id: `squad-${s.id}`, testid: `squad-${s.id}`, "data-total": s.total, "data-place": place || 0 },
     h("div", { class: "squad-head" }, h("h2", {}, s.name)),
+    s.to_find && !s.to_find.missing ? fireworks(s.id) : null,
+    s.to_find && !s.to_find.missing ? h("p", { class: "all-found-banner", testid: "squad-all-found" }, `🎉 Congratulazioni! Avete trovato tutti i ${s.to_find.total} bug!`) : null,
     h("p", { class: "squad-total", testid: "squad-total" }, s.total, h("small", {}, " punti")),
     s.to_find ? h("div", { class: "squad-tofind", testid: "squad-tofind" },
       h("div", { class: "tofind-bar" }, h("span", { style: { width: `${Math.round(100 * s.to_find.found / (s.to_find.total || 1))}%` } })),
       h("p", {}, h("strong", {}, `${s.to_find.found} su ${s.to_find.total}`), " bug funzionali segnalati",
-        s.to_find.missing ? h("span", {}, ` · ne mancano ${s.to_find.missing}`) : h("span", {}, " · tutti! 🎉")),
+        s.to_find.missing ? h("span", {}, ` · ne mancano ${s.to_find.missing}`) : h("span", {}, " · tutti!")),
       s.to_find.missing ? h("p", { class: "muted small" },
         [s.to_find.free ? `${s.to_find.free} ancora liberi (+5)` : "", s.to_find.others ? `${s.to_find.others} già trovati da altri (ancora +3 per voi)` : ""].filter(Boolean).join(" · ")) : null) : null,
     h("dl", { class: "squad-breakdown" },
