@@ -205,7 +205,8 @@ function catalog(bugs, kindLabel) {
   const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const search = remembered(h("input", { class: "input", id: "catalog-search", testid: "catalog-search", type: "search", placeholder: "Cerca: descrizione, regola, titolo…" }), "catalog:search");
   const state = remembered(h("select", { class: "input", id: "catalog-state", testid: "catalog-state" },
-    h("option", { value: "" }, "Trovati e no"), h("option", { value: "found" }, "Solo trovati"), h("option", { value: "free" }, "Solo da trovare")), "catalog:state");
+    h("option", { value: "" }, "Trovati e no"), h("option", { value: "found" }, "Solo trovati"), h("option", { value: "free" }, "Solo da trovare"),
+    ["robot", "playwright", "performance"].map((k) => h("option", { value: `missing:${k}` }, `Mancano a ${SQUAD_LABEL[k]}`))), "catalog:state");
   const kind = remembered(h("select", { class: "input", id: "catalog-kind", testid: "catalog-kind" },
     h("option", { value: "" }, "Tutti i tipi"), Object.entries(kindLabel).map(([k, v]) => h("option", { value: k }, v))), "catalog:kind");
   const squad = remembered(h("select", { class: "input", id: "catalog-squad", testid: "catalog-squad" },
@@ -214,8 +215,11 @@ function catalog(bugs, kindLabel) {
   const body = h("tbody", {});
   const fill = () => {
     const words = norm(search.value).split(/\s+/).filter(Boolean);
-    const rows = bugs.filter((b) => (!state.value || (state.value === "found") === !!b.found_by) && (!kind.value || b.kind === kind.value)
-      && (!squad.value || (b.found_by && b.found_by.squad === squad.value) || (b.also_by || []).some((a) => a.squad === squad.value))
+    const isSquad = (a, k) => a.squad === k || a.squad_name === SQUAD_LABEL[k];
+    const has = (b, k) => (b.found_by && b.found_by.squad === k) || (b.also_by || []).some((a) => isSquad(a, k) && a.status === "CONFIRMED");
+    const stateOk = (b) => !state.value || (state.value.startsWith("missing:") ? b.kind === "f" && !has(b, state.value.slice(8)) : (state.value === "found") === !!b.found_by);
+    const rows = bugs.filter((b) => stateOk(b) && (!kind.value || b.kind === kind.value)
+      && (!squad.value || (b.found_by && b.found_by.squad === squad.value) || (b.also_by || []).some((a) => isSquad(a, squad.value)))
       && words.every((w) => norm([b.description, `${b.section} ${b.rule}`, b.found_by && b.found_by.title, b.found_by && b.found_by.squad_name].join(" ")).includes(w)));
     count.textContent = `${rows.length} di ${bugs.length}`;
     body.replaceChildren(...rows.map((b) => h("tr", { testid: "catalog-row", "data-found": String(!!b.found_by), class: b.found_by ? "found" : "" },

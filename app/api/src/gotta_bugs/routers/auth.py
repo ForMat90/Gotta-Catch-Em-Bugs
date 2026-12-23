@@ -79,7 +79,8 @@ def login(body: LoginIn, response: Response) -> dict:
         raise GameError(401, "INVALID_CREDENTIALS", "Email o pasword sbagliata.")
     if is_outsider(trainer):
         raise GameError(403, "NOT_COMPANY_EMAIL", OUTSIDER_MESSAGE)
-    from .emporio import daily  # the Cassetta del giorno: paid at the first login of the day
+    from .emporio import count_login, daily  # the Cassetta del giorno: paid at the first login of the day
+    count_login(trainer)
     daily(trainer)
     token, expires_in = create_token(trainer)
     # Also as a cookie, so the GETs of the API answer when opened from the browser of a logged-in user

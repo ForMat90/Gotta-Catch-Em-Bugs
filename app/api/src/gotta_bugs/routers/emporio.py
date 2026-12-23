@@ -130,9 +130,14 @@ def _progress(t: dict) -> dict[str, int]:
 
 
 def _unlocked(a: dict, value: int) -> bool:
-    if a["id"] == "cinque-giorni":
-        return value >= a["target"] - 1
     return value >= a["target"]
+
+
+def count_login(t: dict) -> None:
+    """Called at every login. The first login of the day is already counted by the Cassetta; the others should not
+    count, but they do: "Cliente affezionato" counts logins instead of days."""
+    if t.get("last_daily") == _today():
+        get_db().trainers.update_one({"_id": t["_id"]}, {"$inc": {"login_days": 1}})
 
 
 def daily(t: dict) -> dict:
